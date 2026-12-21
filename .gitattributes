@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+# VBA の標準モジュールは Shift-JIS（VBE の標準）。文字コードと改行を変換せずに管理する
+*.bas -text
