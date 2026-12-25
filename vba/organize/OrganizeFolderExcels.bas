@@ -5,6 +5,7 @@ Public Sub OrganizeFolderExcels()
     Dim fso As Object
     Dim processed As Long
     Dim skipped As Long
+    Dim removedStyles As Long
 
     rootPath = InputBox("処理するフォルダのパスを入力してください", _
                         "Excel整理", _
@@ -19,13 +20,14 @@ Public Sub OrganizeFolderExcels()
 
     processed = 0
     skipped = 0
+    removedStyles = 0
 
     Application.ScreenUpdating = False
     Application.DisplayAlerts = False
     Application.EnableEvents = False
 
     On Error GoTo CleanFail
-    Call ProcessFolder(fso, fso.GetFolder(rootPath), processed, skipped)
+    Call ProcessFolder(fso, fso.GetFolder(rootPath), processed, skipped, removedStyles)
     GoTo CleanExit
 
 CleanFail:
@@ -37,11 +39,13 @@ CleanExit:
     Application.ScreenUpdating = True
     MsgBox "完了" & vbCrLf & _
            "処理: " & processed & " 件" & vbCrLf & _
-           "スキップ: " & skipped & " 件", vbInformation
+           "スキップ: " & skipped & " 件" & vbCrLf & _
+           "削除スタイル: " & removedStyles & " 件", vbInformation
 End Sub
 
 Private Sub ProcessFolder(ByVal fso As Object, ByVal folder As Object, _
-                          ByRef processed As Long, ByRef skipped As Long)
+                          ByRef processed As Long, ByRef skipped As Long, _
+                          ByRef removedStyles As Long)
     Dim fileItem As Object
     Dim subFolder As Object
     Dim ext As String
@@ -54,8 +58,15 @@ Private Sub ProcessFolder(ByVal fso As Object, ByVal folder As Object, _
         If ext = "xlsx" Or ext = "xlsm" Or ext = "xls" Then
             If LCase$(fileItem.Name) = "管理.xlsx" Then
                 skipped = skipped + 1
+            ElseIf LCase$(fileItem.Path) = LCase$(ThisWorkbook.FullName) Then
+                ' このマクロを実行中のブック自身は閉じてしまうためスキップ
+                skipped = skipped + 1
+            ElseIf Left$(fileItem.Name, 2) = "~$" Then
+                ' Excel が作る一時ロックファイルは開けないためスキップ
+                skipped = skipped + 1
             Else
                 Set wb = Workbooks.Open(fileName:=fileItem.Path, UpdateLinks:=0, ReadOnly:=False)
+                removedStyles = removedStyles + RemoveUnusedCustomStyles(wb)
                 Call EnsureDaySheets(wb)
                 For Each ws In wb.Worksheets
                     If IsMonthSheetName(ws.Name) Then
@@ -72,9 +83,44 @@ Private Sub ProcessFolder(ByVal fso As Object, ByVal folder As Object, _
 
     ' サブフォルダも再帰処理
     For Each subFolder In folder.subFolders
-        Call ProcessFolder(fso, subFolder, processed, skipped)
+        Call ProcessFolder(fso, subFolder, processed, skipped, removedStyles)
     Next subFolder
 End Sub
+
+' セルで使われていない組み込み以外のスタイルを削除し、削除件数を返す
+' 別ブックからのシートコピーで「標準 4 2」などの重複スタイルが増え、ファイルが肥大化するため
+Private Function RemoveUnusedCustomStyles(ByVal wb As Workbook) As Long
+    Dim usedNames As Object
+    Dim ws As Worksheet
+    Dim cell As Range
+    Dim styleIndex As Long
+    Dim st As Style
+    Dim removed As Long
+
+    Set usedNames = CreateObject("Scripting.Dictionary")
+    For Each ws In wb.Worksheets
+        For Each cell In ws.UsedRange.Cells
+            usedNames(cell.Style.Name) = True
+        Next cell
+    Next ws
+
+    removed = 0
+    On Error Resume Next
+    For styleIndex = wb.Styles.Count To 1 Step -1
+        Set st = wb.Styles(styleIndex)
+        If Not st.BuiltIn Then
+            If Not usedNames.Exists(st.Name) Then
+                Err.Clear
+                st.Delete
+                If Err.Number = 0 Then removed = removed + 1
+            End If
+        End If
+    Next styleIndex
+    Err.Clear
+    On Error GoTo 0
+
+    RemoveUnusedCustomStyles = removed
+End Function
 
 ' 日シートか（1月～12月などの月シートは対象外）
 Private Function IsDaySheet(ByVal ws As Worksheet) As Boolean
