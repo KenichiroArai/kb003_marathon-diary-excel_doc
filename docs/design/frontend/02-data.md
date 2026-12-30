@@ -259,6 +259,7 @@ classDiagram
 | 確認位置の文言             | `findFileHint` で `fileHints` からパスに合うものを探し、`formatFileHint` で文言にする             |
 | 差があるタイプ一覧の CSV   | `buildDiffTypesCsv`                                                                               |
 | 検索条件                   | `parseConditionQuery` で URL クエリから作り、`buildConditionQuery` で URL クエリに戻す。`toSearchRequest` で API のリクエストにする |
+| 指定している条件のまとめ   | `formatConditionSummary` で 1 行の文言にする。`isConditionChanged` で入力中の条件が確定済みの条件と違うかを調べる |
 | 選択肢で絞り込む列         | `listChoiceColumns`（選択肢がある列と、URL で選択中の値がある列）と `listChoiceOptions`（選択中で選択肢に無い値を後ろに足す） |
 | 分析の選択                 | `parseAnalysisSelection` で URL クエリから読み、`resolveAnalysisSelection` で列・分析タイプ・粒度の既定値を補う。`buildAnalysisRequest` で API のリクエストにする |
 | グラフの点                 | `buildChartPoints`、`buildPiePoints`（値が 0 の区分を除く）、`buildSeriesPoints`（推移の系列）    |
@@ -274,4 +275,4 @@ classDiagram
 | 走査中に読めなかったファイル     | 判別結果の `errors` を「エラー一覧」に表示する                                         |
 | 日記一覧・分析の API の失敗      | フック（`useDiaryRecordMeta`、`useDiaryRecordSearch`、`useDiaryAnalysis`）の `error` を画面に表示する。読み込み中は前の結果を残す |
 | 日記一覧・分析で読めなかったファイル | レスポンスの `errors` を `DiaryRecordErrorList` で表示する（ルートが未設定のときのメッセージも同じ）  |
-| 時間の入力が読めない             | 条件フォームに「時間は H:mm（例: 1:30）か分（例: 90）で入力してください。」を出し、送信しない |
+| 時間の入力が読めない             | 条件フォームに「時間は H:mm（例: 1:30）か分（例: 90）で入力してください。」を出し、送信しない。条件フォームを閉じているときは開く |

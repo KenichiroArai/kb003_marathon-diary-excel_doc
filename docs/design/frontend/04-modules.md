@@ -10,7 +10,7 @@
 | ------------------------------------------------------------------------------- | ----------------------- |
 | [marathonDiaryExcel/home/index.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/home/index.ts)          | `HomeMenu`              |
 | [marathonDiaryExcel/diaryFormat/index.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryFormat/index.ts) | `DiaryFormatWorkflow` |
-| [marathonDiaryExcel/diaryRecord/index.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/index.ts) | `DiaryRecordList`。日記分析と共用する `DiaryRecordConditionForm`、`DiaryRecordErrorList`、`useDiaryRecordMeta`、`formatMinutes`、`buildConditionQuery`、`parseConditionQuery`、`toSearchRequest`、`withQuery`、`DIARY_RECORD_PATH`、`DIARY_ANALYSIS_PATH` と型 |
+| [marathonDiaryExcel/diaryRecord/index.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/index.ts) | `DiaryRecordList`。日記分析と共用する `DiaryRecordLayout`、`DiaryRecordConditionForm`、`DiaryRecordErrorList`、`useDiaryRecordMeta`、`formatMinutes`、`buildConditionQuery`、`parseConditionQuery`、`toSearchRequest`、`withQuery`、`DIARY_RECORD_PATH`、`DIARY_ANALYSIS_PATH` と型 |
 | [marathonDiaryExcel/diaryAnalysis/index.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/index.ts) | `DiaryAnalysisView` |
 
 ## コンポーネント
@@ -29,8 +29,9 @@
 | コンポーネント             | 場所                                                         | 役割                                                                                              | `"use client"` |
 | -------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | -------------- |
 | `DiaryRecordList`          | `marathonDiaryExcel/diaryRecord/components/DiaryRecordList/` | 一覧の画面。URL クエリから条件とページを作り、検索結果、件数のカード、ページ送り、一覧表を出す    | あり           |
-| `DiaryRecordConditionForm` | `marathonDiaryExcel/diaryRecord/components/DiaryRecordConditionForm/` | 一覧と分析で共通の条件フォーム。入力中の値（`draft`）を持ち、送信したときだけ `onSubmit` で渡す | あり           |
-| `DiaryRecordTable`         | `marathonDiaryExcel/diaryRecord/components/DiaryRecordTable/` | 一覧表。見出しのボタンで `onSort(列のキー)` を呼ぶ。最後の列に Excel 上の場所を出す               | なし           |
+| `DiaryRecordLayout` | `marathonDiaryExcel/diaryRecord/components/DiaryRecordLayout/` | 一覧と分析で共通の画面の枠。見出しと `fixedContent` を上部に固定し、`children` を本文としてスクロールさせる（[03. 画面設計](03-screen.md#画面の枠と上部の固定diaryrecordlayout)） | あり |
+| `DiaryRecordConditionForm` | `marathonDiaryExcel/diaryRecord/components/DiaryRecordConditionForm/` | 一覧と分析で共通の条件フォーム。入力中の値（`draft`）を持ち、送信したときだけ `onSubmit` で渡す。開閉は `expanded` と `onExpandedChange` で親が持つ | あり           |
+| `DiaryRecordTable`         | `marathonDiaryExcel/diaryRecord/components/DiaryRecordTable/` | 一覧表。見出しのボタンで `onSort(列のキー)` を呼ぶ。最後の列に Excel 上の場所を出す。行が入れ替わったら縦のスクロールを先頭に戻す | あり |
 | `DiaryRecordPager`         | `marathonDiaryExcel/diaryRecord/components/DiaryRecordPager/` | ページ送り（最初、前へ、次へ、最後）                                                              | なし           |
 | `DiaryRecordErrorList`     | `marathonDiaryExcel/diaryRecord/components/DiaryRecordErrorList/` | 読めなかったファイルのエラー一覧（エラーが無いときは出さない）                                   | なし           |
 | `DiaryAnalysisView`        | `marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisView/` | 分析の画面。URL クエリから条件と選択を作り、選択、条件フォーム、要約、グラフ、集計表を出す       | あり           |
@@ -39,7 +40,7 @@
 | `DiaryAnalysisChart`       | `marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisChart/` | `chartType` で Recharts のグラフを切り替える。グラフが無いときは何も出さない                     | あり           |
 | `DiaryAnalysisTable`       | `marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisTable/` | 集計表。「リスト」シートと突き合わせた行があるときだけ「リスト」列を出す                          | なし           |
 
-`DiaryRecordList` と `DiaryAnalysisView` は条件を状態に持たず、`useSearchParams` から毎回作ります。条件を変えるときは `router.push` で URL を更新します。
+`DiaryRecordList` と `DiaryAnalysisView` は条件を状態に持たず、`useSearchParams` から毎回作ります。条件を変えるときは `router.push` で URL を更新します。状態に持つのは条件フォームの開閉（`conditionExpanded`。初期値 `false`）だけです。
 
 ## フック
 
@@ -142,6 +143,8 @@ flowchart LR
   recordList --> table["recordTable"]
   recordList --> routes["recordRoutes"]
   form["DiaryRecordConditionForm"] --> condition
+  form --> summary["conditionSummary"]
+  summary --> condition
   form --> choice["choiceOptions"]
   form --> duration["duration"]
   analysisView["DiaryAnalysisView"] --> condition
@@ -158,6 +161,7 @@ flowchart LR
 |                                                                                              | `buildConditionQuery`                    | 条件を URL クエリにする。値の無い条件は載せず、選択肢の列はキーの順に並べる                |
 |                                                                                              | `toSearchRequest`                        | 条件、ページ、件数を API のリクエストにする（空の文字列は `null`）                         |
 |                                                                                              | `toggleChoice`、`withQuery`              | 選択肢の値の選択を切り替える。パスにクエリを付ける                                         |
+| [conditionSummary.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/lib/conditionSummary.ts) | `formatConditionSummary`、`isConditionChanged` | 指定している条件を 1 行の文言にまとめる。入力中の条件が確定済みの条件と違うかを URL クエリの形で比べる |
 | [choiceOptions.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/lib/choiceOptions.ts) | `listChoiceColumns`、`listChoiceOptions`、`formatChoiceSource` | 選択肢で絞り込める列、列の選択肢、選択肢の出どころの表示名 |
 | [duration.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/lib/duration.ts) | `parseDurationText`、`formatMinutes`     | `H:mm` または分の入力を分にする（読めなければ `null`）。分を `H:mm` にする                 |
 | [recordTable.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/lib/recordTable.ts) | `buildTableHeaders`                      | 列のキーから見出しを作る（文章の列は幅を広く取る）                                         |
@@ -182,4 +186,5 @@ flowchart LR
 ## スタイル
 
 - 各コンポーネントの `Xxx.module.css` に CSS Modules で書きます
-- [styles/globals.css](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/styles/globals.css) には、`body` のフォントと色、`main` の余白と最大幅（1600px）、`h1` の大きさだけを置きます
+- [styles/globals.css](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/styles/globals.css) には、`body` のフォントと色、`main` の余白と最大幅（1600px）、h1 の大きさだけを置きます
+- 日記一覧と日記分析で上部を固定する条件（`@media (width > 768px) and (height > 600px)`）は、`DiaryRecordLayout`、`DiaryRecordConditionForm`、`DiaryAnalysisSelector`、`DiaryAnalysisTable` の CSS に同じ値で書きます。`DiaryRecordTable` の高さは、`DiaryRecordLayout` が CSS 変数（`--diary-record-table-*`）で切り替えます

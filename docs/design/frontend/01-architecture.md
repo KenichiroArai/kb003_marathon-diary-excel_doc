@@ -33,12 +33,12 @@ mk003_marathon-diary-excel_web-next/
         lib/                   # 純粋関数（比較、文言、CSV、手順の定義など）
         components/            # DiaryFormatWorkflow、DiaryTypeSurvey、FileHintPopup
       diaryRecord/             # 日記一覧（検索）。条件フォームなどを diaryAnalysis にも公開する
-        index.ts               # 公開窓口（DiaryRecordList、DiaryRecordConditionForm、条件の URL クエリの関数など）
+        index.ts               # 公開窓口（DiaryRecordList、DiaryRecordLayout、DiaryRecordConditionForm、条件の URL クエリの関数など）
         api/                   # fetchDiaryRecordMeta、postDiaryRecordSearch
         model/                 # レスポンスとリクエストの型
         hooks/                 # useDiaryRecordMeta、useDiaryRecordSearch
-        lib/                   # 純粋関数（条件と URL クエリ、選択肢、時間、表の見出し、ルート）
-        components/            # DiaryRecordList、DiaryRecordConditionForm、DiaryRecordTable、DiaryRecordPager、DiaryRecordErrorList
+        lib/                   # 純粋関数（条件と URL クエリ、条件のまとめ、選択肢、時間、表の見出し、ルート）
+        components/            # DiaryRecordList、DiaryRecordLayout、DiaryRecordConditionForm、DiaryRecordTable、DiaryRecordPager、DiaryRecordErrorList
       diaryAnalysis/           # 日記分析
         index.ts               # 公開窓口（DiaryAnalysisView）
         api/                   # postDiaryAnalysis
@@ -76,7 +76,7 @@ flowchart LR
 ```
 
 - 機能の内部（`@/marathonDiaryExcel/<機能名>/xxx`）を機能の外から import しません。`@/marathonDiaryExcel/<機能名>` の `index.ts` を経由します
-- 機能から別の機能を使うときも `index.ts` を経由します。日記分析（`diaryAnalysis`）は、日記一覧（`diaryRecord`）の公開窓口から条件フォーム、条件の URL クエリの関数、`useDiaryRecordMeta`、型を使います。逆向き（`diaryRecord` から `diaryAnalysis`）の import はしません
+- 機能から別の機能を使うときも `index.ts` を経由します。日記分析（`diaryAnalysis`）は、日記一覧（`diaryRecord`）の公開窓口から画面の枠、条件フォーム、条件の URL クエリの関数、`useDiaryRecordMeta`、型を使います。逆向き（`diaryRecord` から `diaryAnalysis`）の import はしません
 - 同じ機能の中は相対パスで import します。機能の外のファイルは `@/`（`src/`）のエイリアスを使います
 - `shared/`・`config/` から `marathonDiaryExcel/` と `app/` は import しません
 
@@ -127,7 +127,7 @@ flowchart TB
   apiFns --> apiClient
 ```
 
-日記一覧と日記分析のコンポーネントは次のとおりです。分析の画面は、一覧の機能の公開窓口から条件フォームとメタ情報のフックを使います。
+日記一覧と日記分析のコンポーネントは次のとおりです。分析の画面は、一覧の機能の公開窓口から画面の枠、条件フォーム、メタ情報のフックを使います。
 
 ```mermaid
 flowchart TB
@@ -137,6 +137,7 @@ flowchart TB
   end
   subgraph recordFeature [marathonDiaryExcel/diaryRecord]
     recordList["DiaryRecordList"]
+    recordLayout["DiaryRecordLayout"]
     conditionForm["DiaryRecordConditionForm"]
     recordTable["DiaryRecordTable"]
     pager["DiaryRecordPager"]
@@ -162,6 +163,7 @@ flowchart TB
 
   recordPage --> recordList
   analysisPage --> analysisView
+  recordList --> recordLayout
   recordList --> conditionForm
   recordList --> recordTable
   recordList --> pager
@@ -171,6 +173,7 @@ flowchart TB
   recordList --> recordLib
   metaHook --> recordApi
   searchHook --> recordApi
+  analysisView -->|"index.ts 経由"| recordLayout
   analysisView -->|"index.ts 経由"| conditionForm
   analysisView -->|"index.ts 経由"| errorList
   analysisView -->|"index.ts 経由"| metaHook
