@@ -16,7 +16,17 @@
 | repository               | `DiaryExcelDaoImplTest`、`DiaryFormatExcelDaoImplTest`、各 `excel/dto` のテスト                                     | 一時フォルダ（`@TempDir`）に作った Excel |
 | infrastructure           | `EnvFileLoaderTest`、`MarathonDiaryExcelMessageSourceTest`、各メッセージの種類のテスト                                          | 単体                                 |
 
+日記一覧・分析のテストは次のとおりです。
+
+| 対象                     | 主なテストクラス                                                                                                   | 方法                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| presentation             | `DiaryRecordControllerTest`、`DiaryAnalysisControllerTest`、`DiaryRecordPropertiesModelTest`                       | `@WebMvcTest` と `@MockitoBean`、単体 |
+| application              | `DiaryRecordServiceImplTest`、`DiaryAnalysisServiceImplTest`、`DiaryRecordQueryLogicTest`、`DiaryRecordRequestLogicTest`、`DiaryRecordFormatLogicTest`、`DiaryRecordModelTest`、各列挙型のテスト | 単体（モック） |
+| domain                   | `DiaryRecordLoadLogicImplTest`、`DiaryRecordRowMapLogicTest`、`DiaryRecordFilterLogicImplTest`、`DiaryAnalysisLogicImplTest` | 単体（モック、または一時フォルダに作った Excel） |
+| repository               | `DiaryRecordExcelDaoImplTest`                                                                                       | 一時フォルダ（`@TempDir`）に作った Excel（日シートと「リスト」シート） |
+
 - 実際のマラソン日記のルートは使いません。Excel はテストの中で POI で作ります
+- テストの値（カテゴリ名、内容、チケット番号、パス）はすべて架空の値（`カテゴリA`、`作業X　テスト内容`、`#0001`、`D:\path\to\マラソン日記` など）にし、実データの値を書きません
 - ローカルの `.env` の有無にも依存させません。`.env` を読むテストは `@TempDir` に `.env` を作ります
 - JaCoCo で行・分岐のカバレッジ 100% を `mvn test` の条件にしています。メソッドの循環的複雑度は 15 以下です（`pom.xml` の `jacoco-maven-plugin` の `check`）
 - カバレッジの実行データは `target/jacoco.exec` に出し、Eclipse のカバレッジ表示と共有します。レポートは `target/site/jacoco/index.html` です
@@ -51,8 +61,8 @@
 | 項目                         | 現状                                                                                       | 目標                                                  |
 | ---------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
 | メッセージの定義             | 各列挙型とプロパティは `NONE`（指定無し）だけ                                              | 出力箇所ごとに固有のコードを採番する                  |
-| ログの文面                   | `DiaryTypeServiceImpl`、`DiaryFormatServiceImpl` で文字列リテラルを直接書いている（開始・完了・キャッシュ返却・バックアップ） | `Gr003LogMsgTypes` と `getLogMessage` で取得する      |
-| API のエラー文言             | `MARATHON_DIARY_ROOT_DIR が未設定です`、`日シートがありません` などを文字列リテラルで持つ  | `Gr003GenMsgTypes` に定義する                         |
+| ログの文面                   | `DiaryTypeServiceImpl`、`DiaryFormatServiceImpl`、`DiaryRecordServiceImpl`、`DiaryAnalysisServiceImpl` で文字列リテラルを直接書いている（開始・完了・キャッシュ返却・バックアップ・件数） | `Gr003LogMsgTypes` と `getLogMessage` で取得する      |
+| API のエラー文言             | `MARATHON_DIARY_ROOT_DIR が未設定です`、`日シートがありません`、`列「…」では「…」の分析を使えません` などを文字列リテラルで持つ | `Gr003GenMsgTypes` に定義する                         |
 | 揃えの状態                   | `planned` などを各実装クラスの文字列定数で持つ                                             | 列挙型（`XxxTypes`）にする                            |
 
 ### ログの設定
@@ -62,6 +72,7 @@
 - 形式: 日時、起動からの経過ミリ秒、レベル、アプリ名、呼び出し元（クラス・メソッド・行）、スレッド名、メッセージ
 - ルートのレベルは `INFO` です
 - POI の `PackageRelationshipCollection` のログは `OFF` にします（不正なハイパーリンクを含む Excel で大量のエラーが出るため）
+- 日記の中身は秘匿するため、ログには件数、相対パス、経過時間だけを出し、行の値（内容、カテゴリ名など）は出しません
 
 ## ビルドと実行
 
@@ -73,7 +84,7 @@ mvn clean package
 mvn test -Dskip.frontend=true
 
 # 起動（http://localhost:8080/）
-java -jar target/gr003_marathon-diary-excel-0.1.0.jar
+java -jar target/gr003_marathon-diary-excel-0.2.0.jar
 ```
 
 Maven のフェーズとプラグインの関係は次のとおりです。
@@ -101,6 +112,6 @@ kmg-core と kmg-fund は GitHub Packages から取得するため、`~/.m2/sett
 1. 画面を足すときは、`presentation/controller/` に画面ごとのコントローラを追加し、API のパスを `/api/diary/<画面>/...` にする
 2. ユースケースごとに `presentation/service/` にインタフェース、`application/service/impl/` に実装を置く
 3. domain に求めるロジックを `application/logic/` に、実装を `domain/logic/impl/` に置く。Excel などへのアクセスは `domain/repository/<用途>/dao/` にインタフェース、`repository/<用途>/dao/` に実装を置く
-4. データの型は呼ぶ側の層の `model/`・`dto/`、固定の文字列は使う層の `types/` に置く
+4. データの型は呼ぶ側の層の `model/`・`dto/`、固定の文字列は使う層の `types/` に置く。Excel の中身の定義（列、データ型など）は列挙型、調整できる値は `application.yml` の設定にし、ロジックに書かない。Excel の中で管理する値（「リスト」シートの選択肢など）はコードにも設定にも書かず、データとして読む
 5. テストを追加し、`mvn test` で ArchUnit とカバレッジ 100% を通す
 6. API の形を変えたら mk003 の `model/` を合わせ、[gr003 の README.md](https://github.com/KenichiroArai/gr003_marathon-diary-excel/blob/main/README.md) のエンドポイント一覧と、本設計書の関係する章を更新する

@@ -10,6 +10,8 @@
 | ------------------------------------------------------------------------------- | ----------------------- |
 | [marathonDiaryExcel/home/index.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/home/index.ts)          | `HomeMenu`              |
 | [marathonDiaryExcel/diaryFormat/index.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryFormat/index.ts) | `DiaryFormatWorkflow` |
+| [marathonDiaryExcel/diaryRecord/index.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/index.ts) | `DiaryRecordList`。日記分析と共用する `DiaryRecordConditionForm`、`DiaryRecordErrorList`、`useDiaryRecordMeta`、`formatMinutes`、`buildConditionQuery`、`parseConditionQuery`、`toSearchRequest`、`withQuery`、`DIARY_RECORD_PATH`、`DIARY_ANALYSIS_PATH` と型 |
+| [marathonDiaryExcel/diaryAnalysis/index.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/index.ts) | `DiaryAnalysisView` |
 
 ## コンポーネント
 
@@ -22,6 +24,23 @@
 
 `DiaryTypeSurvey` は `data`（`DiaryTypesResponse`）だけを受け取り、状態を持ちません。`FileHintPopup` は `path` と `hintText`（`null` なら吹き出しなし）を受け取ります。
 
+### 日記一覧と日記分析のコンポーネント
+
+| コンポーネント             | 場所                                                         | 役割                                                                                              | `"use client"` |
+| -------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | -------------- |
+| `DiaryRecordList`          | `marathonDiaryExcel/diaryRecord/components/DiaryRecordList/` | 一覧の画面。URL クエリから条件とページを作り、検索結果、件数のカード、ページ送り、一覧表を出す    | あり           |
+| `DiaryRecordConditionForm` | `marathonDiaryExcel/diaryRecord/components/DiaryRecordConditionForm/` | 一覧と分析で共通の条件フォーム。入力中の値（`draft`）を持ち、送信したときだけ `onSubmit` で渡す | あり           |
+| `DiaryRecordTable`         | `marathonDiaryExcel/diaryRecord/components/DiaryRecordTable/` | 一覧表。見出しのボタンで `onSort(列のキー)` を呼ぶ。最後の列に Excel 上の場所を出す               | なし           |
+| `DiaryRecordPager`         | `marathonDiaryExcel/diaryRecord/components/DiaryRecordPager/` | ページ送り（最初、前へ、次へ、最後）                                                              | なし           |
+| `DiaryRecordErrorList`     | `marathonDiaryExcel/diaryRecord/components/DiaryRecordErrorList/` | 読めなかったファイルのエラー一覧（エラーが無いときは出さない）                                   | なし           |
+| `DiaryAnalysisView`        | `marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisView/` | 分析の画面。URL クエリから条件と選択を作り、選択、条件フォーム、要約、グラフ、集計表を出す       | あり           |
+| `DiaryAnalysisSelector`    | `marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisSelector/` | 列、分析の種類、まとめる単位、グラフで見る値の選択。選ぶと `onChange` を呼ぶ                    | なし           |
+| `DiaryAnalysisSummary`     | `marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisSummary/` | 要約のカード                                                                                      | なし           |
+| `DiaryAnalysisChart`       | `marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisChart/` | `chartType` で Recharts のグラフを切り替える。グラフが無いときは何も出さない                     | あり           |
+| `DiaryAnalysisTable`       | `marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisTable/` | 集計表。「リスト」シートと突き合わせた行があるときだけ「リスト」列を出す                          | なし           |
+
+`DiaryRecordList` と `DiaryAnalysisView` は条件を状態に持たず、`useSearchParams` から毎回作ります。条件を変えるときは `router.push` で URL を更新します。
+
 ## フック
 
 [useDiaryTypes](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryFormat/hooks/useDiaryTypes.ts) は判別結果の読み込みを担います。
@@ -32,6 +51,14 @@
 | `error`                | 失敗したときの文言。実行のたびに `null` に戻す                            |
 | `loading`              | 取得中か                                                                  |
 | `runSurvey(refresh)`   | `fetchDiaryTypes(refresh)` を呼んで上の 3 つを更新する（`useCallback`）   |
+
+日記一覧と日記分析のフックは、引数（年月範囲やリクエスト）が変わるたびに API を呼び、`data`、`error`、`loading` を返します。読み込んだ結果を引数のキーと一緒に持ち、`loading` は「今の引数のキーの結果がまだ無いか」から求めます（effect の中で同期的に `setState` しないため）。読み込み中も前の `data` を残し、古いリクエストの結果は捨てます。
+
+| フック                                                                                             | 引数                                   | API                                 |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------- |
+| [useDiaryRecordMeta](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/hooks/useDiaryRecordMeta.ts) | `fromYearMonth`、`toYearMonth`         | `GET /api/diary/records/meta`       |
+| [useDiaryRecordSearch](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/hooks/useDiaryRecordSearch.ts) | `DiaryRecordSearchRequest`             | `POST /api/diary/records/search`    |
+| [useDiaryAnalysis](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/hooks/useDiaryAnalysis.ts) | `DiaryAnalysisRequest`（`null` の間は呼ばない） | `POST /api/diary/analysis`  |
 
 ## DiaryFormatWorkflow の状態
 
@@ -104,6 +131,46 @@ flowchart LR
 | [workflowSteps.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryFormat/lib/workflowSteps.ts)         | `WORKFLOW_STEPS`、`findWorkflowStep`、`adjacentWorkflowStep` | 手順の定義と、手順 ID から定義・前後の手順を返す（端なら `null`）      |
 | [chunkPaths.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryFormat/lib/chunkPaths.ts)               | `chunkPaths`                             | パスの一覧を指定件数ずつに分ける（件数が 0 以下なら空）                                    |
 | [downloadTextFile.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryFormat/lib/downloadTextFile.ts)   | `downloadTextFile`                       | 文字列を Blob にし、一時 URL と `<a download>` でダウンロードさせる                         |
+
+### 日記一覧と日記分析の lib
+
+`marathonDiaryExcel/diaryRecord/lib/` と `marathonDiaryExcel/diaryAnalysis/lib/` の純粋関数です。列の値（カテゴリ名など）は持たず、API のレスポンスから作ります。
+
+```mermaid
+flowchart LR
+  recordList["DiaryRecordList"] --> condition["recordCondition"]
+  recordList --> table["recordTable"]
+  recordList --> routes["recordRoutes"]
+  form["DiaryRecordConditionForm"] --> condition
+  form --> choice["choiceOptions"]
+  form --> duration["duration"]
+  analysisView["DiaryAnalysisView"] --> condition
+  analysisView --> selection["analysisSelection"]
+  analysisView --> chartData["chartData"]
+  chart["DiaryAnalysisChart"] --> chartData
+  selection --> condition
+```
+
+| ファイル                                                                                     | 関数                                     | 内容                                                                                       |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [recordCondition.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/lib/recordCondition.ts) | `CONDITION_QUERY_KEYS`、`CHOICE_QUERY_PREFIX`、`EMPTY_CONDITION` | 条件の URL クエリのキー、選択肢のキーの接頭辞（`f.`）、未指定の条件 |
+|                                                                                              | `parseConditionQuery`、`parsePageQuery`  | URL クエリから条件とページを作る。読めない値は未指定とする                                 |
+|                                                                                              | `buildConditionQuery`                    | 条件を URL クエリにする。値の無い条件は載せず、選択肢の列はキーの順に並べる                |
+|                                                                                              | `toSearchRequest`                        | 条件、ページ、件数を API のリクエストにする（空の文字列は `null`）                         |
+|                                                                                              | `toggleChoice`、`withQuery`              | 選択肢の値の選択を切り替える。パスにクエリを付ける                                         |
+| [choiceOptions.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/lib/choiceOptions.ts) | `listChoiceColumns`、`listChoiceOptions`、`formatChoiceSource` | 選択肢で絞り込める列、列の選択肢、選択肢の出どころの表示名 |
+| [duration.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/lib/duration.ts) | `parseDurationText`、`formatMinutes`     | `H:mm` または分の入力を分にする（読めなければ `null`）。分を `H:mm` にする                 |
+| [recordTable.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/lib/recordTable.ts) | `buildTableHeaders`                      | 列のキーから見出しを作る（文章の列は幅を広く取る）                                         |
+|                                                                                              | `sortIndicator`、`nextSort`              | 見出しの並び替えの印（▲ / ▼）。見出しを押したときの並び替え（同じ列は反転、違う列は昇順） |
+|                                                                                              | `formatRowRange`                         | 表示中の行の範囲（`51〜100 件目 / 230 件`）                                                |
+| [recordRoutes.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/lib/recordRoutes.ts) | `DIARY_RECORD_PATH`、`DIARY_ANALYSIS_PATH` | 一覧と分析のルート                                                                       |
+| [analysisSelection.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/lib/analysisSelection.ts) | `ANALYSIS_QUERY_KEYS`、`TREND_ANALYSIS_TYPE_KEY` | 分析の選択の URL クエリのキー（`column`、`type`、`granularity`、`metric`）と、推移の分析タイプのキー |
+|                                                                                              | `parseAnalysisSelection`、`appendAnalysisSelection` | URL クエリから分析の選択を読む。条件のクエリに分析の選択を足す                     |
+|                                                                                              | `resolveAnalysisSelection`               | 列（既定はカテゴリ、無ければ分析タイプがある最初の列）、分析タイプ（既定は列の先頭）、粒度（既定は月）を補う。分析できる列が無ければ `null` |
+|                                                                                              | `buildAnalysisRequest`、`toAnalysisSelection` | API のリクエストにする（粒度は推移のときだけ送る）。補った選択を URL クエリ用に戻す   |
+| [chartData.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/lib/chartData.ts) | `buildChartPoints`、`buildPiePoints`、`buildSeriesPoints` | 集計表の行と系列をグラフの点にする（合計時間は時間に直す）                 |
+|                                                                                              | `CHART_COLORS`、`metricLabel`、`minutesToHours`、`horizontalChartHeight` | グラフの色、見る値の表示名、分から時間、横棒グラフの高さ    |
+|                                                                                              | `formatRatio`、`rowLabelHeading`、`formatInList` | 構成比の百分率、集計表の区分の見出し、「リスト」/「リスト外」の表示                  |
 
 ## shared と config
 

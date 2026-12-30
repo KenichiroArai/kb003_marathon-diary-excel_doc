@@ -44,6 +44,48 @@ classDiagram
 | `DiaryPropertiesModel`       | `presentation.model`        | `gr003.diary.*` の設定。パスと並列度の変換を持つ                             |
 | `DiaryTypesResponse` など    | `presentation.dto`          | API の JSON の形（[02. データ設計](02-data.md)）                             |
 
+日記一覧と日記分析の presentation のクラスは次のとおりです。
+
+```mermaid
+classDiagram
+  class DiaryRecordController {
+    getMeta(String fromYearMonth, String toYearMonth) DiaryRecordMetaResponse
+    search(DiaryRecordSearchRequest) DiaryRecordSearchResponse
+  }
+  class DiaryAnalysisController {
+    analyze(DiaryAnalysisRequest) DiaryAnalysisResponse
+  }
+  class DiaryRecordService {
+    <<interface>>
+    getMeta(String fromYearMonth, String toYearMonth) DiaryRecordMetaResponse
+    search(DiaryRecordSearchRequest) DiaryRecordSearchResponse
+  }
+  class DiaryAnalysisService {
+    <<interface>>
+    analyze(DiaryAnalysisRequest) DiaryAnalysisResponse
+  }
+  class DiaryRecordPropertiesModel {
+    getDefaultMonthCount() int
+    getMaxMonthCount() int
+    getPageSize() int
+    getMaxPageSize() int
+    getFrequencyTopN() int
+    getPieMaxSlices() int
+    getHistogramBinCount() int
+    getTopicDelimiter() String
+  }
+  DiaryRecordController --> DiaryRecordService
+  DiaryAnalysisController --> DiaryAnalysisService
+```
+
+| クラス                       | パッケージ                  | 役割                                                                         |
+| ---------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
+| `DiaryRecordController`      | `presentation.controller`   | 日記一覧画面の REST コントローラ（`/api/diary/records`）                     |
+| `DiaryAnalysisController`    | `presentation.controller`   | 日記分析画面の REST コントローラ（`/api/diary/analysis`）                    |
+| `DiaryRecordService`         | `presentation.service`      | 日記一覧のサービス（application に求めるインタフェース）                     |
+| `DiaryAnalysisService`       | `presentation.service`      | 日記分析のサービス（同上）                                                   |
+| `DiaryRecordPropertiesModel` | `presentation.model`        | `gr003.diary.record.*` の設定（月数、ページの件数、分析の設定）              |
+
 ## application
 
 ```mermaid
@@ -89,6 +131,74 @@ classDiagram
 | 業務モデル                      | `application.model`                | 判別と揃えの結果（[02. データ設計](02-data.md)）                                           |
 | `DaySheetNamingTypes`           | `application.types`                | 日シート名パターン（`Number`、`NumberDay`、`DaiNumberDay`、`Mixed`）                       |
 | `DiaryTypeFileHintReasonTypes`  | `application.types`                | 確認位置の理由（`Naming`、`Header`、`Sequence`）。表示名を `reason` に使う                 |
+
+日記一覧と日記分析の application のクラスは次のとおりです。
+
+```mermaid
+classDiagram
+  class DiaryRecordServiceImpl {
+    getMeta(fromYearMonth, toYearMonth) DiaryRecordMetaResponse
+    search(request) DiaryRecordSearchResponse
+  }
+  class DiaryAnalysisServiceImpl {
+    analyze(request) DiaryAnalysisResponse
+  }
+  class DiaryRecordQueryLogic {
+    query(DiaryRecordSearchRequest) DiaryRecordQueryModel
+    findListValues(choiceLists, column)$ List
+  }
+  class DiaryRecordRequestLogic {
+    resolveRange(yearMonths, fromText, toText) DiaryRecordRangeModel
+    resolvePage(Integer page, int pageCount) int
+    resolvePageSize(Integer pageSize) int
+    toCondition(DiaryRecordSearchRequest) DiaryRecordConditionModel
+    toAnalysisSettings() DiaryAnalysisSettingsModel
+  }
+  class DiaryRecordFormatLogic {
+    formatMinutes(Long) String
+    formatNumber(DiaryColumnDataTypes, long) String
+    formatValue(DiaryRecordModel, DiaryRecordColumnTypes) String
+  }
+  class DiaryRecordLoadLogic {
+    <<interface>>
+    listYearMonths(Path rootDir) List
+    load(Path rootDir, YearMonth from, YearMonth to) DiaryRecordLoadModel
+  }
+  class DiaryRecordFilterLogic {
+    <<interface>>
+    collectValues(records, column) List
+    filter(records, condition) List
+  }
+  class DiaryAnalysisLogic {
+    <<interface>>
+    analyze(records, column, analysisType, granularity, listValues, settings) DiaryAnalysisResultModel
+  }
+  DiaryRecordService <|.. DiaryRecordServiceImpl
+  DiaryAnalysisService <|.. DiaryAnalysisServiceImpl
+  DiaryRecordServiceImpl --> DiaryRecordQueryLogic
+  DiaryRecordServiceImpl --> DiaryRecordRequestLogic
+  DiaryRecordServiceImpl --> DiaryRecordFormatLogic
+  DiaryRecordServiceImpl --> DiaryRecordFilterLogic
+  DiaryAnalysisServiceImpl --> DiaryRecordQueryLogic
+  DiaryAnalysisServiceImpl --> DiaryRecordRequestLogic
+  DiaryAnalysisServiceImpl --> DiaryAnalysisLogic
+  DiaryRecordQueryLogic --> DiaryRecordRequestLogic
+  DiaryRecordQueryLogic --> DiaryRecordLoadLogic
+  DiaryRecordQueryLogic --> DiaryRecordFilterLogic
+```
+
+| クラス                          | パッケージ                         | 役割                                                                                       |
+| ------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| `DiaryRecordServiceImpl`        | `application.service.impl`         | 一覧の情報（列、選択肢、使える分析タイプ）と検索結果（ページ分の行）の組み立て、件数のログ |
+| `DiaryAnalysisServiceImpl`      | `application.service.impl`         | 列と分析タイプの対応の確認、分析ロジックの呼び出し、レスポンスへの変換、件数のログ         |
+| `DiaryRecordQueryLogic`         | `application.logic`                | 一覧と分析で共通の「年月範囲を決めて読み込み、絞り込む」。ルート未設定と走査失敗のエラー   |
+| `DiaryRecordRequestLogic`       | `application.logic`                | リクエストを年月範囲、ページ、件数、検索条件、分析の設定にする（設定の範囲に収める）       |
+| `DiaryRecordFormatLogic`        | `application.logic`                | 値を表示用の文字列にする（日付、`H:mm`、整数）                                             |
+| `DiaryRecordLoadLogic`          | `application.logic`                | 年月範囲の読み込み（domain に求めるインタフェース）                                        |
+| `DiaryRecordFilterLogic`        | `application.logic`                | 絞り込み・並び替えと、列の値の収集（同上）                                                 |
+| `DiaryAnalysisLogic`            | `application.logic`                | 列と分析タイプでの集計（同上）                                                             |
+| 業務モデル                      | `application.model`                | 日記の行、読み込み結果、検索条件、分析結果（[02. データ設計](02-data.md)）                 |
+| 日記一覧・分析の列挙型          | `application.types`                | 列、データ型、分析タイプ、グラフ、選択肢の出どころ、並び順、粒度、要約の項目名（[列挙型](#列挙型)） |
 
 ## domain
 
@@ -174,6 +284,61 @@ classDiagram
 
 `DiaryTypeClassifyLogic` と `DiaryFormatHeaderRules` は、自層の中だけで使う部品なのでインタフェースを作らず、`domain.logic` に具象クラスとして置いています。
 
+日記一覧と日記分析の domain のクラスは次のとおりです。
+
+```mermaid
+classDiagram
+  class DiaryRecordLoadLogicImpl {
+    -Map cache
+    listYearMonths(Path rootDir) List
+    load(Path rootDir, YearMonth from, YearMonth to) DiaryRecordLoadModel
+    extractYearMonth(String fileName)$ YearMonth
+  }
+  class DiaryRecordFilterLogicImpl {
+    collectValues(records, column) List
+    filter(records, condition) List
+  }
+  class DiaryAnalysisLogicImpl {
+    analyze(records, column, analysisType, granularity, listValues, settings) DiaryAnalysisResultModel
+  }
+  class DiaryRecordRowMapLogic {
+    resolveColumnIndexes(List headers) Map
+    resolveDate(YearMonth, String sheetName) LocalDate
+    toRecords(relativePath, yearMonth, sheet) List
+  }
+  class DiaryAnalysisBucket {
+    String label
+    Boolean inList
+    long count
+    long totalMinutes
+    add(long minutes)
+    addAll(DiaryAnalysisBucket)
+  }
+  class DiaryRecordExcelDao {
+    <<interface>>
+    readRecordFile(Path file) DiaryRecordFileDto
+  }
+  DiaryRecordLoadLogic <|.. DiaryRecordLoadLogicImpl
+  DiaryRecordFilterLogic <|.. DiaryRecordFilterLogicImpl
+  DiaryAnalysisLogic <|.. DiaryAnalysisLogicImpl
+  DiaryRecordLoadLogicImpl --> DiaryExcelDao
+  DiaryRecordLoadLogicImpl --> DiaryRecordExcelDao
+  DiaryRecordLoadLogicImpl --> DiaryRecordRowMapLogic
+  DiaryRecordRowMapLogic --> DiaryTypeClassifyLogic
+  DiaryRecordRowMapLogic --> DiaryFormatHeaderRules
+  DiaryAnalysisLogicImpl ..> DiaryAnalysisBucket : new
+  DiaryAnalysisLogicImpl --> DiaryRecordFormatLogic
+```
+
+| クラス                           | パッケージ                      | 役割                                                                                           |
+| -------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `DiaryRecordLoadLogicImpl`       | `domain.logic.impl`             | 年月範囲のファイルを並列に読み、ファイルごとにメモリへキャッシュする。「リスト」シートの値を見出しごとに合わせる |
+| `DiaryRecordFilterLogicImpl`     | `domain.logic.impl`             | 日付、時間、キーワード、選択肢での絞り込みと、列での並び替え（空は後ろ）。列の値の収集         |
+| `DiaryAnalysisLogicImpl`         | `domain.logic.impl`             | 分析タイプごとの集計（基本統計、値ごと、分布、推移、曜日別、時間帯別、作業名ごと）とグラフの種類の決定 |
+| `DiaryAnalysisBucket`            | `domain.logic.impl`             | 集計表の 1 区分（名前、「リスト」シートの値か、件数、時間の合計）                              |
+| `DiaryRecordRowMapLogic`         | `domain.logic`                  | 日シートの見出しを列に対応付け、日付を作り、セルを日記の行の値にする                           |
+| `DiaryRecordExcelDao`            | `domain.repository.excel.dao`   | 一覧・分析用の Excel 読み取り（repository に求めるインタフェース）                             |
+
 ## repository
 
 ```mermaid
@@ -214,6 +379,11 @@ classDiagram
   DiaryFormatExcelDaoImpl ..> DiaryFormatCellSnapshotDto
   DiaryFormatExcelDaoImpl ..> DiaryFormatCanonicalStylesDto
   DiaryFormatExcelDaoImpl ..> DiaryFormatAlignOutcomeDto
+  class DiaryRecordExcelDaoImpl {
+    readRecordFile(Path file) DiaryRecordFileDto
+  }
+  DiaryRecordExcelDao <|.. DiaryRecordExcelDaoImpl
+  DiaryRecordExcelDaoImpl --> DiaryTypeClassifyLogic
 ```
 
 | クラス                            | パッケージ                 | 役割                                                                                                   |
@@ -223,8 +393,9 @@ classDiagram
 | `DiaryFormatCellSnapshotDto`      | `repository.excel.dto`     | 列を組み直す前のセルの値（型、文字列、数値、真偽、エラー、数式）                                       |
 | `DiaryFormatCanonicalStylesDto`   | `repository.excel.dto`     | 1 つの Workbook に作る正規のセルスタイル一式                                                           |
 | `DiaryFormatAlignOutcomeDto`      | `repository.excel.dto`     | 1 ファイルの処理結果（状態とメッセージ）                                                               |
+| `DiaryRecordExcelDaoImpl`         | `repository.excel.dao`     | 日シートの見出しと空でない行、「リスト」シートの見出しごとの値の読み取り（POI、読み取り専用。列の意味は解釈しない） |
 
-どちらの DAO も、POI の Zip bomb 判定の下限比率を static 初期化子で `0.001` に緩めています。
+どの DAO も、POI の Zip bomb 判定の下限比率を static 初期化子で `0.001` に緩めています。
 
 ## infrastructure
 
@@ -247,4 +418,19 @@ classDiagram
 | `DaySheetNamingTypes`           | `key`                 | `NUMBER`、`NUMBER_DAY`、`DAI_NUMBER_DAY`、`MIXED`                             |
 | `DiaryTypeFileHintReasonTypes`  | `displayName`         | `NAMING`、`HEADER`、`SEQUENCE`                                                |
 | `DiaryFileNameTypes`            | `fileName`            | `MANAGEMENT`、`DIARY_FILE_PREFIX`、`LIST_SHEET`、`EXT_XLSX`、`EXT_XLSM`       |
-| `DiarySheetPatternTypes`        | `pattern`（`getCompiled`） | `DAY_NUMBER`、`DAY_NUMBER_DAY`、`DAY_DAI_NUMBER_DAY`、`MONTH`、`YEAR_IN_PATH` |
+| `DiarySheetPatternTypes`        | `pattern`（`getCompiled`） | `DAY_NUMBER`、`DAY_NUMBER_DAY`、`DAY_DAI_NUMBER_DAY`、`MONTH`、`YEAR_IN_PATH`、`YEAR_MONTH_IN_FILE_NAME` |
+
+日記一覧・分析の列挙型は、Excel の中身の定義（列とデータ型）と、分析・表示の定義をロジックから分けるために置きます。列の値（カテゴリ名など）は列挙型に持たず、Excel の「リスト」シートと日シートから読みます。
+
+| 列挙型                          | 実際に使う値                                                | 主な定数                                                                      |
+| ------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `DiaryRecordColumnTypes`        | `key`、`label`（見出し名）、`dataType`、検索での扱いの真偽  | `DATE`、`NUMBER`、`START`、`END`、`DURATION`、`TICKET_NUMBER`、`CATEGORY`、`SEQUENCE`、`CONTENT`、`TICKET_STATUS` |
+| `DiaryColumnDataTypes`          | `key`、`analysisTypes`（先頭が既定）                        | `DATE`、`INTEGER`、`TIME`、`DURATION`、`CATEGORY`、`TEXT`                     |
+| `DiaryAnalysisTypes`            | `key`、`displayName`、`detail`、`chartType`（既定のグラフ） | `STATISTICS`、`FREQUENCY`、`HISTOGRAM`、`TREND`、`WEEKDAY`、`HOUR_OF_DAY`、`TOPIC` |
+| `DiaryChartTypes`               | `key`                                                       | `BAR`、`HORIZONTAL_BAR`、`PIE`、`LINE`、`TABLE`                               |
+| `DiaryChoiceSourceTypes`        | `key`                                                       | `LIST`、`DATA`                                                                |
+| `DiarySortOrderTypes`           | `key`                                                       | `ASC`、`DESC`                                                                 |
+| `DiaryTrendGranularityTypes`    | `key`、`displayName`                                        | `DAY`、`MONTH`、`YEAR`                                                        |
+| `DiaryAnalysisLabelTypes`       | `displayName`                                               | `BLANK`、`OTHER`、`COUNT`、`TOTAL_DURATION`、`BLANK_COUNT`、`MIN`、`MAX`、`AVERAGE`、`MEDIAN`、`DISTINCT_COUNT`、`NOT_IN_LIST_COUNT`、`PERIOD_COUNT`、`HOUR_SUFFIX`、`RANGE_SEPARATOR` |
+
+キーは画面と API でやり取りするため、PascalCase の英字（`Category`、`Frequency`、`HorizontalBar` など）にしています。

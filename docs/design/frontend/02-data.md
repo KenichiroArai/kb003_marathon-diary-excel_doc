@@ -3,7 +3,8 @@
 [設計書の目次へ戻る](../frontend.md)
 
 画面が扱うデータは、すべて REST API のレスポンスです。画面は Excel を直接読まず、ブラウザに保存もしません（状態はページを開いている間だけメモリに持ちます）。
-各項目の意味と JSON の例は [日記 Excel の判別と揃えの仕様](../../diary-format-spec.md#api-の-json-形式) を参照してください。
+各項目の意味と JSON の例は [日記 Excel の判別と揃えの仕様](../../diary-format-spec.md#api-の-json-形式) と [日記一覧・分析の仕様](../../diary-record-spec.md#api-の-json-形式) を参照してください。
+日記一覧と日記分析の検索条件、分析の選択は URL クエリに持ちます（ブラウザの保存領域は使いません）。
 
 ## API の呼び出し
 
@@ -27,6 +28,14 @@ API は [shared/lib/apiClient.ts](https://github.com/KenichiroArai/mk003_maratho
 | [postDiaryFormatApply](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryFormat/api/postDiaryFormatApply.ts) | `POST /api/diary/format/apply`   | `DiaryFormatAlignRequest`    | `DiaryFormatAlignResponse`  |
 
 `fetchDiaryTypes` は、`fromCache` を持たない古いサーバのレスポンスに備えて、`fromCache` を `fromCache === true` の真偽値に補います。
+
+日記一覧と日記分析の API 呼び出しは、それぞれ `marathonDiaryExcel/diaryRecord/api/` と `marathonDiaryExcel/diaryAnalysis/api/` に置きます。
+
+| 関数                                                                                       | API                                | 入力                         | 戻り値                      |
+| ------------------------------------------------------------------------------------------ | ---------------------------------- | ---------------------------- | --------------------------- |
+| [fetchDiaryRecordMeta](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/api/fetchDiaryRecordMeta.ts) | `GET /api/diary/records/meta` | `fromYearMonth`、`toYearMonth`（空なら付けない） | `DiaryRecordMetaResponse` |
+| [postDiaryRecordSearch](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/api/postDiaryRecordSearch.ts) | `POST /api/diary/records/search` | `DiaryRecordSearchRequest` | `DiaryRecordSearchResponse` |
+| [postDiaryAnalysis](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/api/postDiaryAnalysis.ts) | `POST /api/diary/analysis` | `DiaryAnalysisRequest` | `DiaryAnalysisResponse` |
 
 ## レスポンスとリクエストの型
 
@@ -110,6 +119,132 @@ classDiagram
 
 [diaryFormatAlign.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryFormat/model/diaryFormatAlign.ts) の `DiaryFormatAlignStatus` は `"planned" | "success" | "skipped" | "failed"` です。
 
+### 日記一覧の型
+
+[diaryRecord.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/model/diaryRecord.ts) に置きます。列の値（カテゴリ名など）は型や定数に持たず、`columns[].choices` で受け取ります。
+
+```mermaid
+classDiagram
+  class DiaryRecordMetaResponse {
+    yearMonths: string[]
+    fromYearMonth: string
+    toYearMonth: string
+    defaultMonthCount: number
+    maxMonthCount: number
+    pageSize: number
+    maxPageSize: number
+    fileCount: number
+    recordCount: number
+    columns: DiaryRecordColumn[]
+    granularities: DiaryRecordOption[]
+    errors: DiaryRecordError[]
+  }
+  class DiaryRecordColumn {
+    key: string
+    label: string
+    dataType: string
+    keywordTarget: boolean
+    choiceSource: string
+    choices: string[]
+    analysisTypes: DiaryAnalysisTypeOption[]
+  }
+  class DiaryAnalysisTypeOption {
+    key: string
+    label: string
+    detail: string
+    chartType: string
+  }
+  class DiaryRecordSearchRequest {
+    fromYearMonth: string or null
+    toYearMonth: string or null
+    dateFrom: string or null
+    dateTo: string or null
+    keyword: string or null
+    choiceFilters: DiaryRecordChoiceFilter[]
+    minDurationMinutes: number or null
+    maxDurationMinutes: number or null
+    sortColumnKey: string or null
+    sortOrderKey: string or null
+    page: number or null
+    pageSize: number or null
+  }
+  class DiaryRecordChoiceFilter {
+    columnKey: string
+    values: string[]
+  }
+  class DiaryRecordSearchResponse {
+    fromYearMonth: string
+    toYearMonth: string
+    fileCount: number
+    loadedCount: number
+    matchedCount: number
+    totalDurationMinutes: number
+    page: number
+    pageSize: number
+    pageCount: number
+    columnKeys: string[]
+    rows: DiaryRecordSearchRow[]
+    errors: DiaryRecordError[]
+  }
+  class DiaryRecordSearchRow {
+    relativePath: string
+    sheetName: string
+    rowNumber: number
+    values: string[]
+  }
+  DiaryRecordMetaResponse "1" --> "*" DiaryRecordColumn
+  DiaryRecordColumn "1" --> "*" DiaryAnalysisTypeOption
+  DiaryRecordSearchRequest "1" --> "*" DiaryRecordChoiceFilter
+  DiaryRecordSearchResponse "1" --> "*" DiaryRecordSearchRow
+```
+
+### 日記分析の型
+
+[diaryAnalysis.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/model/diaryAnalysis.ts) に置きます。リクエストの `condition` は日記一覧の `DiaryRecordSearchRequest` をそのまま使います。
+
+```mermaid
+classDiagram
+  class DiaryAnalysisRequest {
+    condition: DiaryRecordSearchRequest
+    columnKey: string
+    analysisTypeKey: string
+    granularityKey: string or null
+  }
+  class DiaryAnalysisResponse {
+    fromYearMonth: string
+    toYearMonth: string
+    fileCount: number
+    matchedCount: number
+    column: DiaryRecordOption
+    dataType: string
+    analysisType: DiaryRecordOption
+    granularity: DiaryRecordOption
+    chartType: string
+    summary: DiaryAnalysisSummaryItem[]
+    rows: DiaryAnalysisRow[]
+    series: DiaryAnalysisSeries[]
+    errors: DiaryRecordError[]
+  }
+  class DiaryAnalysisSummaryItem {
+    label: string
+    value: string
+  }
+  class DiaryAnalysisRow {
+    label: string
+    count: number
+    totalMinutes: number
+    ratio: number
+    inList: boolean or null
+  }
+  class DiaryAnalysisSeries {
+    name: string
+    values: number[]
+  }
+  DiaryAnalysisResponse "1" --> "*" DiaryAnalysisSummaryItem
+  DiaryAnalysisResponse "1" --> "*" DiaryAnalysisRow
+  DiaryAnalysisResponse "1" --> "*" DiaryAnalysisSeries
+```
+
 ## 画面で作るデータ
 
 レスポンスから、表示や操作のためのデータを `lib/` の純粋関数で作ります。詳細は [04. モジュール設計](04-modules.md) を参照してください。
@@ -123,6 +258,10 @@ classDiagram
 | 直しどころの文言           | `buildNamingGuidance`、`buildHeaderGuidance`                                                      |
 | 確認位置の文言             | `findFileHint` で `fileHints` からパスに合うものを探し、`formatFileHint` で文言にする             |
 | 差があるタイプ一覧の CSV   | `buildDiffTypesCsv`                                                                               |
+| 検索条件                   | `parseConditionQuery` で URL クエリから作り、`buildConditionQuery` で URL クエリに戻す。`toSearchRequest` で API のリクエストにする |
+| 選択肢で絞り込む列         | `listChoiceColumns`（選択肢がある列と、URL で選択中の値がある列）と `listChoiceOptions`（選択中で選択肢に無い値を後ろに足す） |
+| 分析の選択                 | `parseAnalysisSelection` で URL クエリから読み、`resolveAnalysisSelection` で列・分析タイプ・粒度の既定値を補う。`buildAnalysisRequest` で API のリクエストにする |
+| グラフの点                 | `buildChartPoints`、`buildPiePoints`（値が 0 の区分を除く）、`buildSeriesPoints`（推移の系列）    |
 
 ## エラーの表示
 
@@ -133,3 +272,6 @@ classDiagram
 | バックアップ                     | 例外、または `backupPath` が `null` のときの `message` を `actionError` に表示する     |
 | 1 ファイルの失敗（揃え）         | API は成功で返り、結果一覧の `[failed]` の行とメッセージで表示する                      |
 | 走査中に読めなかったファイル     | 判別結果の `errors` を「エラー一覧」に表示する                                         |
+| 日記一覧・分析の API の失敗      | フック（`useDiaryRecordMeta`、`useDiaryRecordSearch`、`useDiaryAnalysis`）の `error` を画面に表示する。読み込み中は前の結果を残す |
+| 日記一覧・分析で読めなかったファイル | レスポンスの `errors` を `DiaryRecordErrorList` で表示する（ルートが未設定のときのメッセージも同じ）  |
+| 時間の入力が読めない             | 条件フォームに「時間は H:mm（例: 1:30）か分（例: 90）で入力してください。」を出し、送信しない |

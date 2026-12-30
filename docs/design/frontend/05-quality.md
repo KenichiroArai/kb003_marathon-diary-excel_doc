@@ -24,7 +24,9 @@ Vitest と Testing Library を使います（[vitest.config.ts](https://github.c
 
 - テストは `tests/` に `src/` と同じ相対パスで `*.test.ts(x)` として置きます
 - `lib/` の純粋関数（`chunkPaths`、`compareToBaseline`、`formatFileHint`、`formatExtensions`、`formatYearRange`、`workflowSteps`）のテストがあります
-- フィクスチャは `tests/marathonDiaryExcel/<機能名>/fixtures.ts` に置きます（`makeType` でテスト用のタイプを作ります）
+- 日記一覧と日記分析は、`lib/` の純粋関数（`recordCondition`、`choiceOptions`、`duration`、`recordTable`、`analysisSelection`、`chartData`）と、Testing Library によるコンポーネント（条件フォームの入力と送信、一覧表の見出しでの並び替え、ページ送り、エラー一覧、集計表、要約、分析の選択、グラフの種類の切り替え）のテストがあります
+- Recharts のグラフは jsdom に無い `ResizeObserver` を使うため、グラフのテストでは `vi.stubGlobal` で代わりのクラスを入れます
+- フィクスチャは `tests/marathonDiaryExcel/<機能名>/fixtures.ts` に置きます（`makeType` でテスト用のタイプ、`makeColumn`・`makeMeta` でテスト用の列とメタ情報を作ります）。値はすべて架空にし、実データの値を書きません
 - `tests/` からは `@/` で機能の内部のモジュールを直接 import してよいです（ESLint の依存の向きの検査は `src/` だけが対象です）
 
 ## コーディングルール
@@ -39,8 +41,8 @@ TypeScript のコーディングルールの正は [mk003 の AGENTS.md](https:/
 
 | 項目                         | 目標                                                     | 現状                                                                 |
 | ---------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
-| テスト                       | `lib/` の純粋関数に加え、コンポーネントとフックもテストする | `lib/` の純粋関数だけ                                              |
-| `constants/`                 | ラベルや色などの定数を置く                               | 無い（手順の定義は `lib/workflowSteps.ts`、CSV の列見出しは `lib/buildDiffTypesCsv.ts` の中） |
+| テスト                       | `lib/` の純粋関数に加え、コンポーネントとフックもテストする | `lib/` の純粋関数と、日記一覧・日記分析のコンポーネント。フックと日記フォーマット揃えのコンポーネントのテストは無い |
+| `constants/`                 | ラベルや色などの定数を置く                               | 無い（手順の定義は `lib/workflowSteps.ts`、CSV の列見出しは `lib/buildDiffTypesCsv.ts`、グラフの色は `lib/chartData.ts` の中） |
 | コンポーネントの `return`    | 描画だけを書く                                           | `DiaryTypeSurvey` は表の行ごとの `.map(...)` の中で比較や書式化の関数を呼んでいる（一覧の描画のための `.map` の中なので許容の範囲） |
 
 ## npm スクリプトとビルド
@@ -74,7 +76,7 @@ flowchart LR
 
 1. gr003 を起動します（8080）
 2. mk003 で `npm install` と `npm run dev` を実行します
-3. `http://localhost:3000/` を開きます。API は Next.js が gr003 へ転送します
+3. `http://localhost:3000/` を開きます。API は Next.js が gr003 へ転送します（日記一覧は `http://localhost:3000/diary/records/`、日記分析は `http://localhost:3000/diary/analysis/`）
 
 `next.config.ts` を変えたときは `npm run dev` を再起動します。
 
@@ -84,9 +86,10 @@ flowchart LR
 2. `src/marathonDiaryExcel/<機能名>/` を作り、`api/`、`model/`、`lib/`、`hooks/`、`components/`、`index.ts` を置きます。機能名は API パスの画面名と対応させます
 3. `src/app/<ルート>/page.tsx` を作り、`@/marathonDiaryExcel/<機能名>` の公開窓口を呼びます
 4. `marathonDiaryExcel/home/components/HomeMenu/HomeMenu.tsx` にリンクを足します
-5. `lib/` の純粋関数のテストを `tests/` に足します
-6. `npm run lint`、`npm run typecheck`、`npm test`、`npm run build` が通ることと、画面の表示を確認します
-7. この設計書（画面一覧、モジュール）と mk003 の AGENTS.md、README への影響を確認します
+5. `lib/` の純粋関数と、操作のあるコンポーネントのテストを `tests/` に足します
+6. 別の機能の部品を使うときは、その機能の `index.ts` に公開するものを足します（例: 日記分析が日記一覧の条件フォームを使う）
+7. `npm run lint`、`npm run typecheck`、`npm test`、`npm run build` が通ることと、画面の表示を確認します
+8. この設計書（画面一覧、モジュール）と mk003 の AGENTS.md、README への影響を確認します
 
 ## 変更時のチェックリスト
 

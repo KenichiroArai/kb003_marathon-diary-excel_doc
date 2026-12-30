@@ -6,10 +6,12 @@
 
 | ルート            | ページ                                                                      | 機能の部品                                                                                                         | 内容                                       |
 | ----------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| `/`               | [app/page.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/page.tsx)                          | [HomeMenu](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/home/components/HomeMenu/HomeMenu.tsx)                                   | 機能メニュー（「日記フォーマット揃え」へのリンク） |
+| `/`               | [app/page.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/page.tsx)                          | [HomeMenu](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/home/components/HomeMenu/HomeMenu.tsx)                                   | 機能メニュー（「日記フォーマット揃え」「日記一覧」「日記分析」へのリンクと説明） |
 | `/diary/format/`  | [app/diary/format/page.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/diary/format/page.tsx) | [DiaryFormatWorkflow](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryFormat/components/DiaryFormatWorkflow/DiaryFormatWorkflow.tsx) | 判別からフォーマット揃えまでの手順の画面 |
+| `/diary/records/` | [app/diary/records/page.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/diary/records/page.tsx) | [DiaryRecordList](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/components/DiaryRecordList/DiaryRecordList.tsx) | 日記の行を条件で検索し、一覧で表示する画面 |
+| `/diary/analysis/` | [app/diary/analysis/page.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/diary/analysis/page.tsx) | [DiaryAnalysisView](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisView/DiaryAnalysisView.tsx) | 一覧と同じ条件の行を、列と分析タイプでグラフと集計表にする画面 |
 
-共通レイアウト（[app/layout.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/layout.tsx)）は `<html lang="ja">` とタイトル「マラソン日記 Excel」（[config/site.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/config/site.ts) の `SITE_CONFIG`）を設定します。ヘッダやフッタはありません。日記フォーマット揃えの画面には「← トップへ」のリンクを置きます。
+共通レイアウト（[app/layout.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/layout.tsx)）は `<html lang="ja">` とタイトル「マラソン日記 Excel」（[config/site.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/config/site.ts) の `SITE_CONFIG`）を設定します。ヘッダやフッタはありません。各機能の画面には「← トップへ」のリンクを置きます。
 
 ## 日記フォーマット揃えの手順
 
@@ -174,7 +176,76 @@ sequenceDiagram
   workflow-->>user: 結果一覧
 ```
 
-## 現状の課題
+## 日記一覧と日記分析
+
+一覧（検索）と分析は別の画面にし、検索条件を URL クエリで共有します。条件は画面の状態ではなく URL に持つため、ブラウザの戻る・進む、再読み込み、URL の共有でも同じ条件を再現できます。クエリのキーは [日記一覧・分析の仕様](../../diary-record-spec.md#検索条件と-url-クエリ) を参照してください。
+
+```mermaid
+stateDiagram-v2
+  [*] --> records: トップの「日記一覧」
+  [*] --> analysis: トップの「日記分析」
+  records --> records: 検索、見出しで並び替え、ページ送り（URL クエリを更新）
+  records --> analysis: この条件で分析する →（条件のクエリを渡す）
+  analysis --> analysis: 分析、列・種類・単位・見る値の選択（URL クエリを更新）
+  analysis --> records: ← この条件の一覧を見る（条件のクエリを渡す）
+```
+
+- 「検索」「分析」を押したときと、選択を変えたときは `router.push` で URL を更新します。画面は URL クエリから条件を作り直し、API を呼びます
+- 条件フォームは URL クエリが変わるたびに作り直し（`key` に条件のクエリを渡す）、入力中の値はフォームの中だけで持ちます
+- 一覧の条件を変えたときはページを 1 に戻します。分析の画面へ渡すクエリにページは含めません
+
+### 検索条件フォーム（DiaryRecordConditionForm）
+
+一覧と分析で共通の部品です（[DiaryRecordConditionForm](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/components/DiaryRecordConditionForm/DiaryRecordConditionForm.tsx)）。
+
+| ブロック               | 部品                                                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 読み込む範囲（年月）   | 「開始」（未選択は「（既定）」）と「終了」（未選択は「（最新）」）。選べる年月は `yearMonths`。既定の月数、最大の月数、読み込み中の範囲を説明に出す |
+| 絞り込み               | 「日付（から）」「日付（まで）」、「キーワード（空白区切りで全てを含む）」、「時間（以上）」「時間（以下）」（`H:mm` または分）                   |
+| 選択肢                 | 選択肢がある列（と、URL で選択中の値がある列）ごとに折りたたみ（`<details>`）のチェックボックス。見出しに列名、選択件数、出どころ（「「リスト」シート」/「データの値」）を出す |
+| 並び替え               | 「列」（未選択は「（日付順）」）と「順序」（昇順 / 降順。列が未選択のときは押せない）                                                       |
+| 操作                   | 「検索」または「分析」（送信中は押せない）、「条件をクリア」（入力を未指定に戻す。送信はしない）                                            |
+
+時間の入力が `H:mm` にも分にも読めないときは、警告を出して送信しません。
+
+### 日記一覧（DiaryRecordList）
+
+| 部品                     | 内容                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ |
+| 見出し                   | 「日記一覧」と「この条件で分析する →」のリンク                                                         |
+| 条件フォーム             | 上記。送信の文言は「検索」                                                                             |
+| 件数のカード             | 範囲（`yyyy-MM 〜 yyyy-MM`）、ファイル数、読み込んだ行、該当した行、合計時間（`H:mm`）                  |
+| エラー一覧               | 読めなかったファイルのパスとメッセージ（[DiaryRecordErrorList](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/components/DiaryRecordErrorList/DiaryRecordErrorList.tsx)） |
+| ページ送り               | 「51〜100 件目 / 230 件」の表示と、「« 最初」「‹ 前へ」「N / M ページ」「次へ ›」「最後 »」            |
+| 一覧表                   | 列の見出しはボタンで、押すと並び替える（同じ列なら順序を反転、違う列なら昇順）。並び替え中の列に ▲（昇順）/ ▼（降順）を付ける。文章の列は幅を広く取る。最後の列「場所」に `相対パス / シート名 / N 行目` を出す |
+| 該当なし                 | 「条件に合う行はありません。」                                                                         |
+
+### 日記分析（DiaryAnalysisView）
+
+| 部品                     | 内容                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ |
+| 見出し                   | 「日記分析」と「← この条件の一覧を見る」のリンク                                                       |
+| 分析する列と種類         | [DiaryAnalysisSelector](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisSelector/DiaryAnalysisSelector.tsx)。「列」（分析タイプがある列だけ）、「分析の種類」（列のデータ型で使えるもの）、「まとめる単位」（推移のときだけ。日 / 月 / 年）、「グラフで見る値」（件数 / 合計時間）。選ぶとすぐに分析し直す。分析タイプの説明を下に出す |
+| 条件フォーム             | 一覧と同じ。送信の文言は「分析」                                                                       |
+| 結果の見出し             | `<列>・<分析の種類>` と、範囲、ファイル数、行数                                                        |
+| 要約                     | [DiaryAnalysisSummary](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisSummary/DiaryAnalysisSummary.tsx)。件数、合計時間と、分析ごとの項目をカードで出す |
+| グラフ                   | [DiaryAnalysisChart](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisChart/DiaryAnalysisChart.tsx)（下表）。図の下に見る値（「件数」「合計時間（時間）」）を出す |
+| 集計表                   | [DiaryAnalysisTable](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisTable/DiaryAnalysisTable.tsx)。区分（見出しは分析ごとに「階級」「期間」「曜日」「時間帯」「作業名」、それ以外は列名）、件数、合計時間、構成比。「リスト」シートと突き合わせたときだけ「リスト」列を出し、リスト外の値の行を強調する |
+| 分析できないとき         | 分析タイプがある列が無いときは「分析できる列がありません。」                                           |
+
+列・分析の種類・単位の指定が URL に無いか、使えない値のときは、カテゴリの列（無ければ分析タイプがある最初の列）、その列の先頭の分析タイプ、月を既定にします。
+
+グラフの種類はサーバが返す `chartType` で決めます（[分析タイプとグラフの対応](../../diary-record-spec.md#分析タイプとグラフの対応)）。
+
+| `chartType`     | 表示                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| `Bar`           | 縦棒グラフ（分布、曜日別、時間帯別）                                                       |
+| `HorizontalBar` | 横棒グラフ。高さは行数に合わせる（値の種類が多い値ごとの集計、作業名ごとの集計）           |
+| `Pie`           | 円グラフ。値が 0 の区分は除く（値の種類が少ない値ごとの集計）                              |
+| `Line`          | 折れ線グラフ（推移）。`series` があるときは値ごとの合計時間（時間）の折れ線を重ねる         |
+| `Table`、`None` | グラフを出さない（基本統計、エラー）。行が無いときも出さない                                |
+
+## 現状の課題（日記フォーマット揃え）
 
 - 「中断」ボタンは `disabled={busy}` のため、実行中は押せません。中断の仕組み（`abortRef`）はありますが、画面からは使えない状態です
 - 予定確認の結果は、適用の可否の判定に使っていません。「次へ」は結果が 1 件以上あれば押せます（`failed` が含まれていても進めます）

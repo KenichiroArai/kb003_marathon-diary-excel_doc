@@ -4,7 +4,7 @@
 
 ## REST API
 
-すべて [DiaryFormatController](https://github.com/KenichiroArai/gr003_marathon-diary-excel/blob/main/src/main/java/kmg/gr/gr003/marathondiaryexcel/diary/presentation/controller/DiaryFormatController.java)（`@RequestMapping("/api/diary")`）が受け付けます。コントローラは画面ごとに 1 つとし、フォーマット揃え画面のユースケース（タイプ洗い出しとフォーマット揃え）ごとにサービスを分けています。
+コントローラは画面ごとに 1 つとし、画面のユースケースごとにサービスを分けています。フォーマット揃えの API は [DiaryFormatController](https://github.com/KenichiroArai/gr003_marathon-diary-excel/blob/main/src/main/java/kmg/gr/gr003/marathondiaryexcel/diary/presentation/controller/DiaryFormatController.java)（`@RequestMapping("/api/diary")`）が受け付け、タイプ洗い出しとフォーマット揃えでサービスを分けます。
 
 | メソッド | パス                       | コントローラのメソッド | サービス                      | 内容                                                      |
 | -------- | -------------------------- | ---------------------- | ----------------------------- | --------------------------------------------------------- |
@@ -14,6 +14,16 @@
 | POST     | `/api/diary/format/apply`  | `apply(request)`       | `DiaryFormatService.apply`    | 揃えを原本へ適用                                          |
 
 JSON の形式は [日記 Excel の判別と揃えの仕様](../../diary-format-spec.md#api-の-json-形式) を参照してください。
+
+日記一覧の API は [DiaryRecordController](https://github.com/KenichiroArai/gr003_marathon-diary-excel/blob/main/src/main/java/kmg/gr/gr003/marathondiaryexcel/diary/presentation/controller/DiaryRecordController.java)（`@RequestMapping("/api/diary/records")`）、日記分析の API は [DiaryAnalysisController](https://github.com/KenichiroArai/gr003_marathon-diary-excel/blob/main/src/main/java/kmg/gr/gr003/marathondiaryexcel/diary/presentation/controller/DiaryAnalysisController.java)（`@RequestMapping("/api/diary/analysis")`）が受け付けます。
+
+| メソッド | パス                          | コントローラのメソッド                  | サービス                       | 内容                                                                       |
+| -------- | ----------------------------- | --------------------------------------- | ------------------------------ | -------------------------------------------------------------------------- |
+| GET      | `/api/diary/records/meta`     | `getMeta(fromYearMonth, toYearMonth)`   | `DiaryRecordService.getMeta`   | 年月、列、選択肢、使える分析タイプ、既定値。年月は省略可（既定は最新の 1 か月） |
+| POST     | `/api/diary/records/search`   | `search(request)`                       | `DiaryRecordService.search`    | 条件で絞り込み、並び替えた行を 1 ページ分返す                              |
+| POST     | `/api/diary/analysis`         | `analyze(request)`                      | `DiaryAnalysisService.analyze` | 検索と同じ条件で絞り込んだ行を、列と分析タイプで集計する                   |
+
+JSON の形式は [日記一覧・分析の仕様](../../diary-record-spec.md#api-の-json-形式) を参照してください。
 
 ### エラーの返し方
 
@@ -25,6 +35,9 @@ JSON の形式は [日記 Excel の判別と揃えの仕様](../../diary-format-
 | ルートの走査に失敗               | 判別の `errors` に 1 件（`path` はルート）                                   |
 | 1 ファイルの読み取り・揃えに失敗 | そのファイルだけ `errors` または `failed` にし、他のファイルの処理は続ける   |
 | バックアップのコピーに失敗       | `backupPath` を `null`、`message` に例外のメッセージ                         |
+| 一覧・分析でルートが未設定、走査に失敗 | `errors` に 1 件を載せた空の結果                                       |
+| 一覧・分析で 1 ファイルの読み取りに失敗 | そのファイルだけ `errors` にし、他のファイルの行で結果を返す         |
+| 分析で列が分析タイプに対応していない | `errors` に 1 件を載せ、`chartType` を `None`、集計表を空にする          |
 
 想定外の例外は Spring Boot の既定のエラー応答になります。画面の API クライアントは HTTP エラーを例外にして表示します。
 
@@ -168,6 +181,66 @@ sequenceDiagram
 
 コピー中の `IOException` はサービスで受け、`message` に入れて返します。
 
+## 日記一覧と日記分析
+
+一覧の情報・検索と分析は、どれも `DiaryRecordQueryLogic.query` で「年月範囲を決めて読み込み、条件で絞り込む」までを共通に行い、その後の組み立てだけが違います。
+
+```mermaid
+sequenceDiagram
+  participant screen as 画面
+  participant controller as DiaryRecordController / DiaryAnalysisController
+  participant service as DiaryRecordServiceImpl / DiaryAnalysisServiceImpl
+  participant query as DiaryRecordQueryLogic
+  participant request as DiaryRecordRequestLogic
+  participant load as DiaryRecordLoadLogicImpl
+  participant dao as DiaryRecordExcelDaoImpl
+  participant filter as DiaryRecordFilterLogicImpl
+
+  screen->>controller: GET meta / POST search / POST analysis
+  controller->>service: getMeta / search / analyze
+  service->>query: query(条件)
+  alt ルートが未設定
+    query-->>service: errors に 1 件
+  else
+    query->>load: listYearMonths(rootDir)
+    query->>request: resolveRange(年月, 開始, 終了)
+    query->>load: load(rootDir, from, to)
+    loop 範囲内のファイルごと（並列ストリーム）
+      alt 更新日時が同じキャッシュあり
+        load->>load: キャッシュを使う
+      else
+        load->>dao: readRecordFile(file)
+        dao-->>load: DiaryRecordFileDto（日シートの見出しと行、「リスト」シート）
+        load->>load: DiaryRecordRowMapLogic で日記の行にし、キャッシュに保存
+      end
+    end
+    load-->>query: 日記の行（日付順）、「リスト」シートの値（新しいファイル優先で合わせる）、エラー
+    query->>request: toCondition(条件)
+    query->>filter: filter(行, 条件)
+    filter-->>query: 該当した行（並び替え済み）
+    query-->>service: DiaryRecordQueryModel
+  end
+  service->>service: meta は列と選択肢、search はページ分の行、analysis は DiaryAnalysisLogic で集計
+  service-->>controller: レスポンス
+  controller-->>screen: JSON
+```
+
+| API                | サービスでの組み立て                                                                                                         |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| 情報（meta）       | 列ごとに、データ型、キーワード検索の対象か、選択肢と出どころ（「リスト」シート / データ / なし）、使える分析タイプを返す       |
+| 検索（search）     | 件数を決め、ページ数に収めたページの行を `DiaryRecordFormatLogic` で表示用の文字列にする。該当した行の時間の合計も返す         |
+| 分析（analysis）   | 列のデータ型が分析タイプに対応しているか確かめ、`DiaryAnalysisLogic.analyze` に該当した行、列、分析タイプ、粒度、「リスト」シートの値、分析の設定を渡す |
+
+- 読み込み、絞り込み、集計のルールは [日記一覧・分析の仕様](../../diary-record-spec.md) を参照してください
+- ログには件数、エラー数、経過時間だけを出し、行の値は出しません
+
+### キャッシュ（日記一覧・分析）
+
+- `DiaryRecordLoadLogicImpl` は、ファイルの絶対パスをキーに読み込み結果（日記の行、「リスト」シートの値、更新日時、エラー）を `ConcurrentHashMap` で持ちます
+- 読むたびに更新日時を確かめ、変わったファイルだけ読み直します。揃えの適用で原本が変わったときも、更新日時で読み直されます
+- 読めなかったファイルもエラーとしてキャッシュし、更新日時が変わるまで読み直しません
+- キャッシュはメモリだけに持ち、ファイルには書き出しません。再起動で消えます
+
 ## 並列処理
 
 判別と揃えは、どちらもファイル単位に並列で処理します。
@@ -184,3 +257,4 @@ sequenceDiagram
 - 並列度は `gr003.diary.parallelism` です。0 以下なら CPU 数を使います
 - スレッドプールは try-with-resources で閉じ、呼び出しのたびに作ります
 - タスクは共有の状態を持たず、POI の `DataFormatter` も呼び出しごとに作ります
+- 日記一覧・分析の読み込みは、範囲内のファイルを `parallelStream` で並列に読みます（共通の ForkJoinPool。`gr003.diary.parallelism` は使いません）。キャッシュは `ConcurrentHashMap` なので並列に書き込めます
