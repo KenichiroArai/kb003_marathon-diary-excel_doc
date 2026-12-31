@@ -49,7 +49,7 @@ mk003_marathon-diary-excel_web-next/
     shared/
       lib/apiClient.ts         # apiGet、apiPost
     config/site.ts             # サイト名と説明
-    styles/globals.css         # 全体に効くスタイル
+    styles/globals.css         # 全体に効くスタイル（色・角丸・影の CSS 変数を含む）
   tests/                       # Vitest のテスト（src/ をミラー）
     marathonDiaryExcel/diaryFormat/lib/
     marathonDiaryExcel/diaryRecord/lib/、components/

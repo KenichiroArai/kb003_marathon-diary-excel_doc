@@ -29,7 +29,7 @@
 | コンポーネント             | 場所                                                         | 役割                                                                                              | `"use client"` |
 | -------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | -------------- |
 | `DiaryRecordList`          | `marathonDiaryExcel/diaryRecord/components/DiaryRecordList/` | 一覧の画面。URL クエリから条件とページを作り、検索結果、件数のカード、ページ送り、一覧表を出す    | あり           |
-| `DiaryRecordLayout` | `marathonDiaryExcel/diaryRecord/components/DiaryRecordLayout/` | 一覧と分析で共通の画面の枠。見出しと `fixedContent` を上部に固定し、`children` を本文としてスクロールさせる（[03. 画面設計](03-screen.md#画面の枠と上部の固定diaryrecordlayout)） | あり |
+| `DiaryRecordLayout` | `marathonDiaryExcel/diaryRecord/components/DiaryRecordLayout/` | 一覧と分析で共通の画面の枠。見出しと `fixedContent` を上部に固定し、`children` を本文としてスクロールさせる。`resultTone` が `list` なら本文を青緑、`analysis` なら紫にする（[03. 画面設計](03-screen.md#画面の枠と上部の固定diaryrecordlayout)） | あり |
 | `DiaryRecordConditionForm` | `marathonDiaryExcel/diaryRecord/components/DiaryRecordConditionForm/` | 一覧と分析で共通の条件フォーム。入力中の値（`draft`）を持ち、送信したときだけ `onSubmit` で渡す。開閉は `expanded` と `onExpandedChange` で親が持つ | あり           |
 | `DiaryRecordTable`         | `marathonDiaryExcel/diaryRecord/components/DiaryRecordTable/` | 一覧表。見出しのボタンで `onSort(列のキー)` を呼ぶ。最後の列に Excel 上の場所を出す。行が入れ替わったら縦のスクロールを先頭に戻す | あり |
 | `DiaryRecordPager`         | `marathonDiaryExcel/diaryRecord/components/DiaryRecordPager/` | ページ送り（最初、前へ、次へ、最後）                                                              | なし           |
@@ -186,5 +186,6 @@ flowchart LR
 ## スタイル
 
 - 各コンポーネントの `Xxx.module.css` に CSS Modules で書きます
-- [styles/globals.css](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/styles/globals.css) には、`body` のフォントと色、`main` の余白と最大幅（1600px）、h1 の大きさだけを置きます
+- [styles/globals.css](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/styles/globals.css) には、色・角丸・影の CSS 変数、`body` のフォントと色、`main` の余白と最大幅（1600px）、h1 の大きさ、フォーカス枠を置きます。各部品の色は、原則としてこの変数を参照します
 - 日記一覧と日記分析で上部を固定する条件（`@media (width > 768px) and (height > 600px)`）は、`DiaryRecordLayout`、`DiaryRecordConditionForm`、`DiaryAnalysisSelector`、`DiaryAnalysisTable` の CSS に同じ値で書きます。`DiaryRecordTable` の高さは、`DiaryRecordLayout` が CSS 変数（`--diary-record-table-*`）で切り替えます
+- 一覧表、分析の集計表、フォーマット揃えの表は、偶数行と奇数行で背景を変えます。分析表のリスト外の行と、フォーマット揃えの基準行は、交互色より優先して強調します

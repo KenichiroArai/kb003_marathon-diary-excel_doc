@@ -13,6 +13,8 @@
 
 共通レイアウト（[app/layout.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/layout.tsx)）は `<html lang="ja">` とタイトル「マラソン日記 Excel」（[config/site.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/config/site.ts) の `SITE_CONFIG`）を設定します。ヘッダやフッタはありません。各機能の画面には「← トップへ」のリンクを置きます。
 
+ページの背景は青灰色にし、部品の色・角丸・影は [styles/globals.css](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/styles/globals.css) の CSS 変数で揃えます。トップの機能メニューは、リンクと説明をカードで出します。
+
 ## 日記フォーマット揃えの手順
 
 画面の上部に 6 つの手順を番号付きで表示し、今の手順を強調、済んだ手順を「✓」にします。手順は [workflowSteps.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryFormat/lib/workflowSteps.ts) の `WORKFLOW_STEPS` で定義します。
@@ -96,6 +98,7 @@ stateDiagram-v2
 - 直しどころには「追加が必要」「削除が必要」「並び替えが必要」「連番の数式が無い」を必要なものだけ表示します
 - ファイルは、基準タイプなら連番数式が欠けたファイルだけ、それ以外は所属するファイルをすべて表示します
 - 差があるタイプが無いときは「差があるタイプはありません。すべて最新タイプと一致しています。」を表示します
+- 基準タイプと差があるタイプの表は、偶数行と奇数行で背景を変えます。基準タイプの行は、交互色より優先して薄い緑で出します
 
 「CSVダウンロード」は、差があるタイプ一覧を `差があるタイプ一覧.csv`（UTF-8、BOM 付き、改行 CRLF）として保存します。差があるタイプが無いときは押せません。
 
@@ -202,8 +205,17 @@ stateDiagram-v2
 
 | 画面     | 上部（固定する）                                                                               | 本文（スクロールする）       |
 | -------- | ---------------------------------------------------------------------------------------------- | ---------------------------- |
-| 日記一覧 | 見出し、条件フォーム、検索中とエラーの表示、件数のカード、ページ送り                           | エラー一覧、一覧表、該当なし |
+| 日記一覧 | 見出し、条件フォーム、検索中とエラーの表示、件数のカード、ページ送り                           | エラー一覧、「一覧」の見出し、一覧表、該当なし |
 | 日記分析 | 見出し、分析する列と種類、条件フォーム、分析中とエラーの表示、結果の見出し、要約               | エラー一覧、グラフ、集計表   |
+
+区画は背景色と左のアクセントで見分けます。
+
+| 区画 | 画面 | 背景 |
+| ---- | ---- | ---- |
+| 検索条件 | 一覧、分析 | 薄い琥珀 |
+| 分析する列と種類 | 分析 | 薄い青 |
+| 一覧の結果（件数、ページ送り、一覧表） | 一覧 | 薄い青緑 |
+| 分析の結果（結果の見出し、要約、グラフ、集計表） | 分析 | 薄い紫 |
 
 - ウィンドウの幅が 768px より大きく、高さが 600px より大きいときは、画面全体をウィンドウの高さに収め、上部を固定して本文だけをスクロールさせます
 - 一覧は一覧表を残りの高さに収め、表の中をスクロールします（見出しの行は表の上端に残ります）。エラー一覧は本文の高さの 35% までとし、超える分はその中でスクロールします。分析は本文全体をスクロールし、集計表の見出しは本文の上端に残ります
@@ -217,12 +229,13 @@ stateDiagram-v2
 
 | ブロック               | 部品                                                                                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| 操作                   | 「検索条件」（入力欄の開閉）、「検索」または「分析」（送信中は押せない）、「条件をクリア」（入力を未指定に戻す。送信はしない）。閉じている間も使える |
+| 操作                   | 「検索条件」（入力欄の開閉）、「検索」または「分析」（送信中は押せない）、「条件クリア」（入力を未指定に戻す。送信はしない）。閉じている間も使える |
 | 読み込む範囲（年月）   | 「開始」（未選択は「（既定）」）と「終了」（未選択は「（最新）」）。選べる年月は `yearMonths`。既定の月数、最大の月数、読み込み中の範囲を説明に出す |
 | 並び替え               | 「列」（未選択は「（日付順）」）と「順序」（昇順 / 降順。列が未選択のときは押せない）。上部を固定する画面では「読み込む範囲（年月）」の右に並べる |
 | 絞り込み               | 「日付（から）」「日付（まで）」、「キーワード（空白区切りで全てを含む）」、「時間（以上）」「時間（以下）」（`H:mm` または分）                   |
 | 選択肢                 | 選択肢がある列（と、URL で選択中の値がある列）ごとに折りたたみ（`<details>`）のチェックボックス。見出しに列名、選択件数、出どころ（「「リスト」シート」/「データの値」）を出す |
 
+- フォーム全体は薄い琥珀の背景にし、一覧の結果や分析の選択と見分けます
 - 入力欄は、画面を開いたときは閉じています。開閉の状態は画面（`DiaryRecordList`、`DiaryAnalysisView`）が持つため、検索やページ送りでフォームを作り直しても保ちます。URL には載せず、別の画面へ移ると閉じた状態に戻ります
 - 閉じている間は、指定している条件を 1 行にまとめて操作の行に出します（例: `年月: 2026-01 〜 2026-03 / キーワード: 作業X`。指定が無いときは「指定なし」）。上部を固定する画面では収まらない分を省略し、カーソルを置くと全文を出します
 - 閉じても入力中の値は残ります。入力中の値が確定済みの条件と違うときは「未反映」を出します
@@ -238,7 +251,8 @@ stateDiagram-v2
 | 件数のカード             | 範囲（`yyyy-MM 〜 yyyy-MM`）、ファイル数、読み込んだ行、該当した行、合計時間（`H:mm`）                  |
 | ページ送り               | 「51〜100 件目 / 230 件」の表示と、「« 最初」「‹ 前へ」「N / M ページ」「次へ ›」「最後 »」            |
 | エラー一覧               | 読めなかったファイルのパスとメッセージ（[DiaryRecordErrorList](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/components/DiaryRecordErrorList/DiaryRecordErrorList.tsx)） |
-| 一覧表                   | 列の見出しはボタンで、押すと並び替える（同じ列なら順序を反転、違う列なら昇順）。並び替え中の列に ▲（昇順）/ ▼（降順）を付ける。文章の列は幅を広く取る。最後の列「場所」に `相対パス / シート名 / N 行目` を出す |
+| 「一覧」の見出し         | 一覧表の直前に出す。件数のカードとページ送りと同じく、青緑の結果区画に含める |
+| 一覧表                   | 列の見出しはボタンで、押すと並び替える（同じ列なら順序を反転、違う列なら昇順）。並び替え中の列に ▲（昇順）/ ▼（降順）を付ける。文章の列は幅を広く取る。最後の列「場所」に `相対パス / シート名 / N 行目` を出す。行は偶数と奇数で背景を変え、カーソルを置いた行を強調する |
 | 該当なし                 | 「条件に合う行はありません。」                                                                         |
 
 ### 日記分析（DiaryAnalysisView）
@@ -252,7 +266,7 @@ stateDiagram-v2
 | 要約                     | [DiaryAnalysisSummary](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisSummary/DiaryAnalysisSummary.tsx)。件数、合計時間と、分析ごとの項目をカードで出す |
 | エラー一覧               | 一覧と同じ                                                                                             |
 | グラフ                   | [DiaryAnalysisChart](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisChart/DiaryAnalysisChart.tsx)（下表）。図の下に見る値（「件数」「合計時間（時間）」）を出す |
-| 集計表                   | [DiaryAnalysisTable](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisTable/DiaryAnalysisTable.tsx)。区分（見出しは分析ごとに「階級」「期間」「曜日」「時間帯」「作業名」、それ以外は列名）、件数、合計時間、構成比。「リスト」シートと突き合わせたときだけ「リスト」列を出し、リスト外の値の行を強調する |
+| 集計表                   | [DiaryAnalysisTable](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisTable/DiaryAnalysisTable.tsx)。区分（見出しは分析ごとに「階級」「期間」「曜日」「時間帯」「作業名」、それ以外は列名）、件数、合計時間、構成比。「リスト」シートと突き合わせたときだけ「リスト」列を出し、リスト外の値の行を強調する。それ以外の行は偶数と奇数で背景を変え、カーソルを置いた行を強調する |
 | 分析できないとき         | 分析タイプがある列が無いときは「分析できる列がありません。」                                           |
 
 列・分析の種類・単位の指定が URL に無いか、使えない値のときは、カテゴリの列（無ければ分析タイプがある最初の列）、その列の先頭の分析タイプ、月を既定にします。
