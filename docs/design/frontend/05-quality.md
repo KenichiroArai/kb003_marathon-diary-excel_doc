@@ -25,7 +25,7 @@ Vitest と Testing Library を使います（[vitest.config.ts](https://github.c
 - テストは `tests/` に `src/` と同じ相対パスで `*.test.ts(x)` として置きます
 - `lib/` の純粋関数（`chunkPaths`、`compareToBaseline`、`formatFileHint`、`formatExtensions`、`formatYearRange`、`workflowSteps`）のテストがあります
 - 日記一覧と日記分析は、`lib/` の純粋関数（`recordCondition`、`conditionSummary`、`choiceOptions`、`duration`、`recordTable`、`analysisSelection`、`chartData`）と、Testing Library によるコンポーネント（条件フォームの入力と送信と開閉、画面の枠の配置、一覧表の見出しでの並び替え、スクロール位置のリセット、ページ送り、エラー一覧、集計表、要約、分析の選択、グラフの種類の切り替え）のテストがあります
-- 日記チェックは、`lib/` の純粋関数（`filterIssues`）と、Testing Library によるコンポーネント（不備一覧、種類での絞り込み、ページ送り）のテストがあります
+- 日記チェックは、`lib/` の純粋関数（`filterIssues`、`groupCheckErrors`、`yearMonthOptions`、`chartPoints`）と、Testing Library によるコンポーネント（不備一覧、年・年月・種類での絞り込み、グラフ、エラーのまとめ、ページ送り）のテストがあります
 - Recharts のグラフは jsdom に無い `ResizeObserver` を使うため、グラフのテストでは `vi.stubGlobal` で代わりのクラスを入れます
 - フィクスチャは `tests/marathonDiaryExcel/<機能名>/fixtures.ts` に置きます（`makeType` でテスト用のタイプ、`makeColumn`・`makeMeta` でテスト用の列とメタ情報を作ります）。値はすべて架空にし、実データの値を書きません
 - `tests/` からは `@/` で機能の内部のモジュールを直接 import してよいです（ESLint の依存の向きの検査は `src/` だけが対象です）

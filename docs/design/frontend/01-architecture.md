@@ -52,8 +52,8 @@ mk003_marathon-diary-excel_web-next/
         api/                   # fetchDiaryCheck
         model/                 # レスポンスの型
         hooks/                 # useDiaryCheck
-        lib/                   # 純粋関数（種類での絞り込み、場所の文言）
-        components/            # DiaryCheckView、DiaryCheckIssueList、DiaryCheckPager
+        lib/                   # 純粋関数（種類での絞り込み、場所の文言、エラーのまとめ、年月の選択肢、グラフの点）
+        components/            # DiaryCheckView、DiaryCheckChart、DiaryCheckErrorList、DiaryCheckIssueList、DiaryCheckPager
     shared/
       lib/apiClient.ts         # apiGet、apiPost
     config/site.ts             # サイト名と説明
@@ -206,6 +206,8 @@ flowchart TB
   end
   subgraph checkFeature [marathonDiaryExcel/diaryCheck]
     checkView["DiaryCheckView"]
+    checkChart["DiaryCheckChart"]
+    errorList["DiaryCheckErrorList"]
     issueList["DiaryCheckIssueList"]
     pager["DiaryCheckPager"]
     checkHook["useDiaryCheck"]
@@ -217,11 +219,15 @@ flowchart TB
   end
 
   checkPage --> checkView
+  checkView --> checkChart
+  checkView --> errorList
   checkView --> issueList
   checkView --> pager
   checkView --> checkHook
+  checkView --> checkLib
   checkHook --> checkApi
   issueList --> checkLib
+  errorList --> checkLib
   checkApi --> apiClient3
 ```
 

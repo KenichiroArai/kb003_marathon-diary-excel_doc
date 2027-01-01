@@ -32,7 +32,7 @@ REST API と Excel の処理は対象外です。[バックエンド設計書](b
 | フレームワーク | Next.js 16（App Router。本番は `output: 'export'` の静的エクスポート）            |
 | 言語・UI       | TypeScript 5、React 19                                                            |
 | スタイル       | CSS Modules、`styles/globals.css`                                                    |
-| グラフ         | Recharts 3（日記分析の縦棒・横棒・円・折れ線グラフ）                              |
+| グラフ         | Recharts 3（日記分析の縦棒・横棒・円・折れ線グラフ。日記チェックの縦棒グラフ）   |
 | 静的解析・整形 | ESLint 9（`eslint-config-next` の core-web-vitals と typescript）、Prettier       |
 | テスト         | Vitest、Testing Library                                                           |
 | 実行環境       | Node.js 26 以降（gr003 の Maven ビルドは `target/frontend-tools/` に v26.2.0 を取得） |

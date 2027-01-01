@@ -41,7 +41,7 @@ API は [shared/lib/apiClient.ts](https://github.com/KenichiroArai/mk003_maratho
 
 | 関数                                                                                       | API                                | 入力                         | 戻り値                      |
 | ------------------------------------------------------------------------------------------ | ---------------------------------- | ---------------------------- | --------------------------- |
-| [fetchDiaryCheck](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryCheck/api/fetchDiaryCheck.ts) | `GET /api/diary/check` | `refresh`、`issueType`、`page`。`pageSize` は 100 | `DiaryCheckResponse` |
+| [fetchDiaryCheck](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryCheck/api/fetchDiaryCheck.ts) | `GET /api/diary/check` | `refresh`、`year`、`yearMonth`、`issueType`、`page`。`pageSize` は 100 | `DiaryCheckResponse` |
 
 ## レスポンスとリクエストの型
 
@@ -267,6 +267,9 @@ classDiagram
     pageCount: number
     fromCache: boolean
     issueTypes: DiaryCheckIssueType[]
+    years: DiaryCheckYearCount[]
+    yearMonths: DiaryCheckYearMonthCount[]
+    issueTypeCounts: DiaryCheckIssueTypeCount[]
     issues: DiaryCheckIssue[]
     errors: DiaryCheckError[]
   }
@@ -274,8 +277,23 @@ classDiagram
     key: string
     displayName: string
   }
+  class DiaryCheckYearCount {
+    year: number
+    count: number
+  }
+  class DiaryCheckYearMonthCount {
+    yearMonth: string
+    year: number
+    count: number
+  }
+  class DiaryCheckIssueTypeCount {
+    key: string
+    displayName: string
+    count: number
+  }
   class DiaryCheckIssue {
     relativePath: string
+    yearMonth: string
     sheetName: string
     rowNumber: number
     columnKey: string
@@ -290,6 +308,9 @@ classDiagram
     sheetNames: string[]
   }
   DiaryCheckResponse "1" --> "*" DiaryCheckIssueType
+  DiaryCheckResponse "1" --> "*" DiaryCheckYearCount
+  DiaryCheckResponse "1" --> "*" DiaryCheckYearMonthCount
+  DiaryCheckResponse "1" --> "*" DiaryCheckIssueTypeCount
   DiaryCheckResponse "1" --> "*" DiaryCheckIssue
   DiaryCheckResponse "1" --> "*" DiaryCheckError
 ```
@@ -312,7 +333,8 @@ classDiagram
 | 選択肢で絞り込む列         | `listChoiceColumns`（選択肢がある列と、URL で選択中の値がある列）と `listChoiceOptions`（選択中で選択肢に無い値を後ろに足す） |
 | 分析の選択                 | `parseAnalysisSelection` で URL クエリから読み、`resolveAnalysisSelection` で列・分析タイプ・粒度の既定値を補う。`buildAnalysisRequest` で API のリクエストにする |
 | グラフの点                 | `buildChartPoints`、`buildPiePoints`（値が 0 の区分を除く）、`buildSeriesPoints`（推移の系列）    |
-| 表示する不備               | API が `issueType` で絞り、`page` の分だけ返す。画面は件数とページ送りを出す                     |
+| チェックのグラフの点       | `yearChartPoints`、`yearMonthChartPoints`、`issueTypeChartPoints`。年月は `yearMonthOptions` で選んだ年の月だけにする |
+| 表示する不備               | API が `year`、`yearMonth`、`issueType` で絞り、`page` の分だけ返す。画面は件数とページ送りを出す |
 | 不備の場所                 | `formatIssueLocation`（ファイル全体ならパスだけ。それ以外は `相対パス / シート名 / N 行目`）     |
 
 ## エラーの表示
@@ -328,4 +350,4 @@ classDiagram
 | 日記一覧・分析で読めなかったファイル | レスポンスの `errors` を `DiaryRecordErrorList` で表示する（ルートが未設定のときのメッセージも同じ）  |
 | 時間の入力が読めない             | 条件フォームに「時間は H:mm（例: 1:30）か分（例: 90）で入力してください。」を出し、送信しない。条件フォームを閉じているときは開く |
 | 日記チェックの API の失敗        | フック（`useDiaryCheck`）の `error` を画面に表示する。`data` は `null` に戻す                   |
-| 日記チェックで読めなかったファイル | レスポンスの `errors` を「エラー」の一覧で表示する（ルートが未設定のときのメッセージも同じ）     |
+| 日記チェックで読めなかったファイル | レスポンスの `errors` をメッセージごとにまとめ、件数を出す。ファイルの一覧は折りたたむ（ルートが未設定のときのメッセージも同じ。パスが空ならメッセージだけ） |
