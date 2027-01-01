@@ -25,6 +25,14 @@ JSON の形式は [日記 Excel の判別と揃えの仕様](../../diary-format-
 
 JSON の形式は [日記一覧・分析の仕様](../../diary-record-spec.md#api-の-json-形式) を参照してください。
 
+日記チェックの API は [DiaryCheckController](https://github.com/KenichiroArai/gr003_marathon-diary-excel/blob/main/src/main/java/kmg/gr/gr003/marathondiaryexcel/diary/presentation/controller/DiaryCheckController.java)（`@RequestMapping("/api/diary/check")`）が受け付けます。
+
+| メソッド | パス                 | コントローラのメソッド | サービス                    | 内容                                                                      |
+| -------- | -------------------- | ---------------------- | --------------------------- | ------------------------------------------------------------------------- |
+| GET      | `/api/diary/check`   | `check(refresh, issueType, page, pageSize)` | `DiaryCheckService.check` | 年月がある全ファイルの不足と不整合。`refresh=true` で再読込。`issueType` で絞り込み、`page` と `pageSize` でページ単位 |
+
+JSON の形式は [日記チェックの仕様](../../diary-check-spec.md#api-の-json-形式) を参照してください。
+
 ### エラーの返し方
 
 業務上のエラーは HTTP 200 の JSON で返し、画面はその内容を表示します。
@@ -38,6 +46,8 @@ JSON の形式は [日記一覧・分析の仕様](../../diary-record-spec.md#ap
 | 一覧・分析でルートが未設定、走査に失敗 | `errors` に 1 件を載せた空の結果                                       |
 | 一覧・分析で 1 ファイルの読み取りに失敗 | そのファイルだけ `errors` にし、他のファイルの行で結果を返す         |
 | 分析で列が分析タイプに対応していない | `errors` に 1 件を載せ、`chartType` を `None`、集計表を空にする          |
+| 日記チェックでルートが未設定、走査に失敗 | `errors` に 1 件を載せた空の結果                                   |
+| 日記チェックで 1 ファイルの読み取りに失敗、または「リスト」にカテゴリ列が無い | そのファイルだけ `errors` にし、他のファイルの行で判定する |
 
 想定外の例外は Spring Boot の既定のエラー応答になります。画面の API クライアントは HTTP エラーを例外にして表示します。
 
@@ -241,6 +251,61 @@ sequenceDiagram
 - 読めなかったファイルもエラーとしてキャッシュし、更新日時が変わるまで読み直しません
 - キャッシュはメモリだけに持ち、ファイルには書き出しません。再起動で消えます
 
+## 日記チェック
+
+```mermaid
+sequenceDiagram
+  participant screen as 画面
+  participant controller as DiaryCheckController
+  participant service as DiaryCheckServiceImpl
+  participant load as DiaryCheckLoadLogicImpl
+  participant check as DiaryCheckLogicImpl
+  participant dao as DiaryRecordExcelDaoImpl
+
+  screen->>controller: GET /api/diary/check?refresh&issueType&page&pageSize
+  controller->>service: check(refresh, issueType, page, pageSize)
+  alt ルートが未設定
+    service-->>controller: errors に 1 件
+  else
+    opt refresh=true
+      service->>load: clearCache()
+    end
+    service->>load: load(rootDir)
+    loop 年月があるファイルごと（並列ストリーム）
+      alt 更新日時が同じキャッシュあり
+        load->>load: キャッシュを使う
+      else
+        load->>dao: readRecordFile(file)
+        dao-->>load: DiaryRecordFileDto
+        load->>load: 日記の行、カテゴリ、最大日を持ち、キャッシュに保存
+      end
+    end
+    load-->>service: DiaryCheckLoadModel
+    alt ファイルがすべてキャッシュで、判定結果もある
+      service->>service: 前回の判定結果を使う
+    else
+      service->>check: check(load)
+      check->>check: データ行の認識、時系列、各列の判定
+      check-->>service: DiaryCheckResultModel
+    end
+    service->>service: 種類で絞り、ページ分だけ切り出す
+    service-->>controller: DiaryCheckResponse
+  end
+  controller-->>screen: JSON
+```
+
+- 読み込み、データ行、作業中、各列の判定、`24:00` の解釈は [日記チェックの仕様](../../diary-check-spec.md) を参照してください
+- ログには件数、エラー数、経過時間だけを出し、行の値は出しません
+
+### キャッシュ（日記チェック）
+
+- `DiaryCheckLoadLogicImpl` は、ファイルの絶対パスをキーに読み込み結果（日記の行、カテゴリ、カテゴリ列の有無、最大日、更新日時、エラー）を `ConcurrentHashMap` で持ちます
+- 読むたびに更新日時を確かめ、変わったファイルだけ読み直します
+- 読めなかったファイルもエラーとしてキャッシュし、更新日時が変わるまで読み直しません
+- `refresh=true` のときはサービスが `clearCache` してから読み、判定結果の控えも捨てます
+- ファイルがすべてキャッシュで、直前の判定結果があるときは、判定をやり直さずにページと絞り込みだけを返します
+- 一覧・分析のキャッシュとは別です。キャッシュはメモリだけに持ち、ファイルには書き出しません
+
 ## 並列処理
 
 判別と揃えは、どちらもファイル単位に並列で処理します。
@@ -257,4 +322,4 @@ sequenceDiagram
 - 並列度は `gr003.diary.parallelism` です。0 以下なら CPU 数を使います
 - スレッドプールは try-with-resources で閉じ、呼び出しのたびに作ります
 - タスクは共有の状態を持たず、POI の `DataFormatter` も呼び出しごとに作ります
-- 日記一覧・分析の読み込みは、範囲内のファイルを `parallelStream` で並列に読みます（共通の ForkJoinPool。`gr003.diary.parallelism` は使いません）。キャッシュは `ConcurrentHashMap` なので並列に書き込めます
+- 日記一覧・分析の読み込みと、日記チェックの読み込みは、対象ファイルを `parallelStream` で並列に読みます（共通の ForkJoinPool。`gr003.diary.parallelism` は使いません）。キャッシュは `ConcurrentHashMap` なので並列に書き込めます

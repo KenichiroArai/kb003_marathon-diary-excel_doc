@@ -4,7 +4,7 @@
 
 マラソン日記 Excel（003 シリーズ）の全体像です。
 マラソン日記（1 日 1 シートの Excel を年フォルダごとに保存したもの）は、年代によってシート名やヘッダ列の形式が異なります。本システムは、その形式（フォーマットタイプ）を洗い出し、最新の形式へ揃えることを目的とします。
-v0.2.0 からは、日記の行を一覧で検索し（日記一覧）、列とデータ型ごとにグラフと集計表で分析する（日記分析）機能も持ちます。
+v0.2.0 からは、日記の行を一覧で検索し（日記一覧）、列とデータ型ごとにグラフと集計表で分析する（日記分析）機能も持ちます。v0.3.0 からは、日記 Excel の不足と不整合を全期間で確認する日記チェックも持ちます。
 
 ## リポジトリの役割
 
@@ -12,15 +12,15 @@ KMG シリーズの第 3 弾として、次の 3 つのリポジトリで構成�
 
 | リポジトリ | 種類 | 役割 |
 | --- | --- | --- |
-| [gr003_marathon-diary-excel](https://github.com/KenichiroArai/gr003_marathon-diary-excel) | バックエンド | Spring Boot の REST API（`/api/**`）。Excel の走査・分類・揃え・バックアップと、一覧の検索・分析を行う。mk003 の静的エクスポートを jar に同梱して配信する |
+| [gr003_marathon-diary-excel](https://github.com/KenichiroArai/gr003_marathon-diary-excel) | バックエンド | Spring Boot の REST API（`/api/**`）。Excel の走査・分類・揃え・バックアップと、一覧の検索・分析・チェックを行う。mk003 の静的エクスポートを jar に同梱して配信する |
 | [mk003_marathon-diary-excel_web-next](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next) | フロントエンド | Next.js の画面。静的エクスポートし、gr003 の jar に同梱する |
-| kb003_marathon-diary-excel_doc（本リポジトリ） | ドキュメント | 設計書、横断的なドキュメント（本書、判別と揃えの仕様、一覧・分析の仕様、共通ルール）、VBA マクロ |
+| kb003_marathon-diary-excel_doc（本リポジトリ） | ドキュメント | 設計書、横断的なドキュメント（本書、判別と揃えの仕様、一覧・分析の仕様、日記チェックの仕様、共通ルール）、VBA マクロ |
 
 ## 構成要素
 
 | 構成要素                 | 場所                    | 役割                                                                                  |
 | ------------------------ | ----------------------- | ------------------------------------------------------------------------------------- |
-| バックエンド             | gr003 の `src/main/java` | Spring Boot の REST API（`/api/**`）。Excel の走査・分類・揃え・バックアップと、一覧の検索・分析を行う |
+| バックエンド             | gr003 の `src/main/java` | Spring Boot の REST API（`/api/**`）。Excel の走査・分類・揃え・バックアップと、一覧の検索・分析・チェックを行う |
 | フロントエンド           | mk003 の `src/`         | Next.js の画面。静的エクスポートして gr003 の jar に同梱する                          |
 | VBA マクロ               | kb003 の `vba/`         | 手元の Excel 上でフォルダ単位に整理・変換するマクロ。ビルド・配信の対象外            |
 | マラソン日記のルート     | gr003 の `.env` で指定  | 年フォルダ（`2006年` など）の親ディレクトリ。読み取りと揃えの対象（原本）           |
@@ -62,6 +62,8 @@ flowchart LR
   screen -->|"対象ファイルの相対パス"| boot
   boot -->|"JSON"| recordScreen["画面（/diary/records/・/diary/analysis/）"]
   recordScreen -->|"年月範囲と検索条件、分析の列と種類"| boot
+  boot -->|"JSON"| checkScreen["画面（/diary/check/）"]
+  checkScreen -->|"再読込の指定"| boot
 ```
 
 日記フォーマット揃え（`/diary/format/`）:
@@ -78,7 +80,12 @@ flowchart LR
 - 分析（`POST /api/diary/analysis`）: 検索と同じ条件で絞り込んだ行を、列と分析タイプで集計し、要約、集計表、グラフの種類を返します
 - 読んだ結果はファイルのパスごとに Spring Boot のメモリにだけキャッシュし、更新日時が変わったファイルだけ読み直します。原本は書き換えません
 
-判別と揃えのルールは [日記 Excel の判別と揃えの仕様](diary-format-spec.md)、一覧と分析のルールは [日記一覧・分析の仕様](diary-record-spec.md) を参照してください。
+日記チェック（`/diary/check/`）:
+
+- チェック（`GET /api/diary/check`）: ファイル名に年月がある日記 Excel をすべて読み、不足と不整合を返します。`refresh=true` のときはキャッシュを捨てて読み直します。`issueType` で種類を絞り、`page` と `pageSize` でページ単位に返します
+- 読んだ結果はファイルのパスごとに Spring Boot のメモリにだけキャッシュします。ファイルがすべてキャッシュで、直前の判定結果があるときは、判定をやり直さずに絞り込みとページだけを返します。原本は書き換えません
+
+判別と揃えのルールは [日記 Excel の判別と揃えの仕様](diary-format-spec.md)、一覧と分析のルールは [日記一覧・分析の仕様](diary-record-spec.md)、日記チェックのルールは [日記チェックの仕様](diary-check-spec.md) を参照してください。
 
 ## ローカルの配置
 

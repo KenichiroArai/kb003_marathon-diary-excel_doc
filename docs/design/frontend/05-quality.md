@@ -25,6 +25,7 @@ Vitest と Testing Library を使います（[vitest.config.ts](https://github.c
 - テストは `tests/` に `src/` と同じ相対パスで `*.test.ts(x)` として置きます
 - `lib/` の純粋関数（`chunkPaths`、`compareToBaseline`、`formatFileHint`、`formatExtensions`、`formatYearRange`、`workflowSteps`）のテストがあります
 - 日記一覧と日記分析は、`lib/` の純粋関数（`recordCondition`、`conditionSummary`、`choiceOptions`、`duration`、`recordTable`、`analysisSelection`、`chartData`）と、Testing Library によるコンポーネント（条件フォームの入力と送信と開閉、画面の枠の配置、一覧表の見出しでの並び替え、スクロール位置のリセット、ページ送り、エラー一覧、集計表、要約、分析の選択、グラフの種類の切り替え）のテストがあります
+- 日記チェックは、`lib/` の純粋関数（`filterIssues`）と、Testing Library によるコンポーネント（不備一覧、種類での絞り込み、ページ送り）のテストがあります
 - Recharts のグラフは jsdom に無い `ResizeObserver` を使うため、グラフのテストでは `vi.stubGlobal` で代わりのクラスを入れます
 - フィクスチャは `tests/marathonDiaryExcel/<機能名>/fixtures.ts` に置きます（`makeType` でテスト用のタイプ、`makeColumn`・`makeMeta` でテスト用の列とメタ情報を作ります）。値はすべて架空にし、実データの値を書きません
 - `tests/` からは `@/` で機能の内部のモジュールを直接 import してよいです（ESLint の依存の向きの検査は `src/` だけが対象です）
@@ -41,7 +42,7 @@ TypeScript のコーディングルールの正は [mk003 の AGENTS.md](https:/
 
 | 項目                         | 目標                                                     | 現状                                                                 |
 | ---------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
-| テスト                       | `lib/` の純粋関数に加え、コンポーネントとフックもテストする | `lib/` の純粋関数と、日記一覧・日記分析のコンポーネント。フックと日記フォーマット揃えのコンポーネントのテストは無い |
+| テスト                       | `lib/` の純粋関数に加え、コンポーネントとフックもテストする | `lib/` の純粋関数と、日記一覧・日記分析・日記チェックのコンポーネント。フックと日記フォーマット揃えのコンポーネントのテストは無い |
 | `constants/`                 | ラベルや色などの定数を置く                               | 無い（手順の定義は `lib/workflowSteps.ts`、CSV の列見出しは `lib/buildDiffTypesCsv.ts`、グラフの色は `lib/chartData.ts` の中） |
 | コンポーネントの `return`    | 描画だけを書く                                           | `DiaryTypeSurvey` は表の行ごとの `.map(...)` の中で比較や書式化の関数を呼んでいる（一覧の描画のための `.map` の中なので許容の範囲） |
 
@@ -76,7 +77,7 @@ flowchart LR
 
 1. gr003 を起動します（8080）
 2. mk003 で `npm install` と `npm run dev` を実行します
-3. `http://localhost:3000/` を開きます。API は Next.js が gr003 へ転送します（日記一覧は `http://localhost:3000/diary/records/`、日記分析は `http://localhost:3000/diary/analysis/`）
+3. `http://localhost:3000/` を開きます。API は Next.js が gr003 へ転送します（日記一覧は `http://localhost:3000/diary/records/`、日記分析は `http://localhost:3000/diary/analysis/`、日記チェックは `http://localhost:3000/diary/check/`）
 
 `next.config.ts` を変えたときは `npm run dev` を再起動します。
 

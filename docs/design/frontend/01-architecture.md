@@ -4,7 +4,7 @@
 
 ## ディレクトリ構成
 
-`src/` は、バックエンドの「機能パッケージ + 層」に合わせて、機能（feature）単位に構成します。機能のフォルダ名は API パス `/api/diary/<画面>` の画面名と対応させます（`marathonDiaryExcel/diaryFormat` と `/api/diary/format/...`、`marathonDiaryExcel/diaryRecord` と `/api/diary/records/...`、`marathonDiaryExcel/diaryAnalysis` と `/api/diary/analysis`）。
+`src/` は、バックエンドの「機能パッケージ + 層」に合わせて、機能（feature）単位に構成します。機能のフォルダ名は API パス `/api/diary/<画面>` の画面名と対応させます（`marathonDiaryExcel/diaryFormat` と `/api/diary/format/...`、`marathonDiaryExcel/diaryRecord` と `/api/diary/records/...`、`marathonDiaryExcel/diaryAnalysis` と `/api/diary/analysis`、`marathonDiaryExcel/diaryCheck` と `/api/diary/check`）。
 
 ```text
 mk003_marathon-diary-excel_web-next/
@@ -21,6 +21,7 @@ mk003_marathon-diary-excel_web-next/
       diary/format/page.tsx    # /diary/format/
       diary/records/page.tsx   # /diary/records/（Suspense で DiaryRecordList を包む）
       diary/analysis/page.tsx  # /diary/analysis/（Suspense で DiaryAnalysisView を包む）
+      diary/check/page.tsx     # /diary/check/
     marathonDiaryExcel/
       home/                    # トップの機能メニュー
         index.ts               # 公開窓口（HomeMenu）
@@ -46,6 +47,13 @@ mk003_marathon-diary-excel_web-next/
         hooks/                 # useDiaryAnalysis
         lib/                   # 純粋関数（列と分析タイプの選択、グラフのデータ）
         components/            # DiaryAnalysisView、DiaryAnalysisSelector、DiaryAnalysisSummary、DiaryAnalysisChart、DiaryAnalysisTable
+      diaryCheck/              # 日記チェック
+        index.ts               # 公開窓口（DiaryCheckView）
+        api/                   # fetchDiaryCheck
+        model/                 # レスポンスの型
+        hooks/                 # useDiaryCheck
+        lib/                   # 純粋関数（種類での絞り込み、場所の文言）
+        components/            # DiaryCheckView、DiaryCheckIssueList、DiaryCheckPager
     shared/
       lib/apiClient.ts         # apiGet、apiPost
     config/site.ts             # サイト名と説明
@@ -54,6 +62,7 @@ mk003_marathon-diary-excel_web-next/
     marathonDiaryExcel/diaryFormat/lib/
     marathonDiaryExcel/diaryRecord/lib/、components/
     marathonDiaryExcel/diaryAnalysis/lib/、components/
+    marathonDiaryExcel/diaryCheck/lib/、components/
 ```
 
 | フォルダ          | 役割                                                                            |
@@ -188,6 +197,34 @@ flowchart TB
   analysisApi --> apiClient2
 ```
 
+日記チェックのコンポーネントは次のとおりです。
+
+```mermaid
+flowchart TB
+  subgraph checkApp [app]
+    checkPage["DiaryCheckPage（/diary/check/）"]
+  end
+  subgraph checkFeature [marathonDiaryExcel/diaryCheck]
+    checkView["DiaryCheckView"]
+    issueList["DiaryCheckIssueList"]
+    pager["DiaryCheckPager"]
+    checkHook["useDiaryCheck"]
+    checkLib["lib/*"]
+    checkApi["api/*"]
+  end
+  subgraph checkShared [shared]
+    apiClient3["apiClient"]
+  end
+
+  checkPage --> checkView
+  checkView --> issueList
+  checkView --> pager
+  checkView --> checkHook
+  checkHook --> checkApi
+  issueList --> checkLib
+  checkApi --> apiClient3
+```
+
 ## 静的エクスポートと開発時の転送
 
 [next.config.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/next.config.ts) は、`rewrites` と `output: 'export'` を同時に使えないため、`NODE_ENV` で設定を切り替えます。
@@ -199,7 +236,7 @@ flowchart TB
 
 - どちらの環境も `agentRules: false` にし、エージェント向けのルールは AGENTS.md にまとめます
 - Excel の全件走査は 30 秒を超えることがあるため、開発時の転送の切断時間を 5 分に延ばしています。`next.config.ts` を変えたら `npm run dev` を再起動します
-- `trailingSlash: true` により、`/diary/format/` は `out/diary/format/index.html` に出力されます（`/diary/records/`、`/diary/analysis/` も同じ）。gr003（Spring Boot）の静的リソース配信でそのまま返せる形です
+- `trailingSlash: true` により、`/diary/format/` は `out/diary/format/index.html` に出力されます（`/diary/records/`、`/diary/analysis/`、`/diary/check/` も同じ）。gr003（Spring Boot）の静的リソース配信でそのまま返せる形です
 - 日記一覧と日記分析は `useSearchParams` で URL クエリを読むため、静的エクスポートでは `page.tsx` で `<Suspense>` に包みます
 - 静的エクスポートのため、API Routes、Server Actions、`cookies()` などの動的機能、画像最適化は使いません。画面はすべてクライアントで API を呼びます（API を呼ぶコンポーネントとフックは `"use client"`）
 - API は同一オリジンの相対パス（`/api/...`）で呼び、gr003 の URL を画面に書きません

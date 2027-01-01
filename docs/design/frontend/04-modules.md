@@ -12,6 +12,7 @@
 | [marathonDiaryExcel/diaryFormat/index.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryFormat/index.ts) | `DiaryFormatWorkflow` |
 | [marathonDiaryExcel/diaryRecord/index.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/index.ts) | `DiaryRecordList`。日記分析と共用する `DiaryRecordLayout`、`DiaryRecordConditionForm`、`DiaryRecordErrorList`、`useDiaryRecordMeta`、`formatMinutes`、`buildConditionQuery`、`parseConditionQuery`、`toSearchRequest`、`withQuery`、`DIARY_RECORD_PATH`、`DIARY_ANALYSIS_PATH` と型 |
 | [marathonDiaryExcel/diaryAnalysis/index.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/index.ts) | `DiaryAnalysisView` |
+| [marathonDiaryExcel/diaryCheck/index.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryCheck/index.ts) | `DiaryCheckView` |
 
 ## コンポーネント
 
@@ -42,6 +43,14 @@
 
 `DiaryRecordList` と `DiaryAnalysisView` は条件を状態に持たず、`useSearchParams` から毎回作ります。条件を変えるときは `router.push` で URL を更新します。状態に持つのは条件フォームの開閉（`conditionExpanded`。初期値 `false`）だけです。
 
+### 日記チェックのコンポーネント
+
+| コンポーネント        | 場所                                                         | 役割                                                                                              | `"use client"` |
+| --------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | -------------- |
+| `DiaryCheckView`      | `marathonDiaryExcel/diaryCheck/components/DiaryCheckView/`   | チェック画面。件数、種類の絞り込み、エラー、ページ送り、不備一覧を出す。種類のキー（`issueTypeKey`）とページを持つ | あり           |
+| `DiaryCheckPager`     | `marathonDiaryExcel/diaryCheck/components/DiaryCheckPager/`  | ページ送り（最初、前へ、次へ、最後）                                                              | なし           |
+| `DiaryCheckIssueList` | `marathonDiaryExcel/diaryCheck/components/DiaryCheckIssueList/` | 不備の表。無いときは「不備はありません。」                                                       | なし           |
+
 ## フック
 
 [useDiaryTypes](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryFormat/hooks/useDiaryTypes.ts) は判別結果の読み込みを担います。
@@ -60,6 +69,15 @@
 | [useDiaryRecordMeta](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/hooks/useDiaryRecordMeta.ts) | `fromYearMonth`、`toYearMonth`         | `GET /api/diary/records/meta`       |
 | [useDiaryRecordSearch](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/hooks/useDiaryRecordSearch.ts) | `DiaryRecordSearchRequest`             | `POST /api/diary/records/search`    |
 | [useDiaryAnalysis](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/hooks/useDiaryAnalysis.ts) | `DiaryAnalysisRequest`（`null` の間は呼ばない） | `POST /api/diary/analysis`  |
+
+[useDiaryCheck](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryCheck/hooks/useDiaryCheck.ts) はチェック結果の読み込みを担います。画面を開いたとき、種類やページを変えたときは `runCheck(false, issueType, page)` を呼びます。
+
+| 返す値                 | 内容                                                                      |
+| ---------------------- | ------------------------------------------------------------------------- |
+| `data`                 | 最後に取得した `DiaryCheckResponse`。失敗したら `null`                    |
+| `error`                | 失敗したときの文言。実行のたびに `null` に戻す                            |
+| `loading`              | 取得中か                                                                  |
+| `runCheck(refresh, issueType, page)` | `fetchDiaryCheck(refresh, issueType, page)` を呼んで上の 3 つを更新する（`useCallback`） |
 
 ## DiaryFormatWorkflow の状態
 
@@ -176,6 +194,15 @@ flowchart LR
 |                                                                                              | `CHART_COLORS`、`metricLabel`、`minutesToHours`、`horizontalChartHeight` | グラフの色、見る値の表示名、分から時間、横棒グラフの高さ    |
 |                                                                                              | `formatRatio`、`rowLabelHeading`、`formatInList` | 構成比の百分率、集計表の区分の見出し、「リスト」/「リスト外」の表示                  |
 
+### 日記チェックの lib
+
+`marathonDiaryExcel/diaryCheck/lib/filterIssues.ts` の純粋関数です。
+
+| 関数                    | 内容                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `filterIssues`          | 不備の種類で絞り込む。キーが空ならすべて返す                                               |
+| `formatIssueLocation`   | 不備の場所を表示用の文言にする。ファイル全体ならパスだけ                                   |
+
 ## shared と config
 
 | ファイル                                                                  | 内容                                                         |
@@ -188,4 +215,4 @@ flowchart LR
 - 各コンポーネントの `Xxx.module.css` に CSS Modules で書きます
 - [styles/globals.css](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/styles/globals.css) には、色・角丸・影の CSS 変数、`body` のフォントと色、`main` の余白と最大幅（1600px）、h1 の大きさ、フォーカス枠を置きます。各部品の色は、原則としてこの変数を参照します
 - 日記一覧と日記分析で上部を固定する条件（`@media (width > 768px) and (height > 600px)`）は、`DiaryRecordLayout`、`DiaryRecordConditionForm`、`DiaryAnalysisSelector`、`DiaryAnalysisTable` の CSS に同じ値で書きます。`DiaryRecordTable` の高さは、`DiaryRecordLayout` が CSS 変数（`--diary-record-table-*`）で切り替えます
-- 一覧表、分析の集計表、フォーマット揃えの表は、偶数行と奇数行で背景を変えます。分析表のリスト外の行と、フォーマット揃えの基準行は、交互色より優先して強調します
+- 一覧表、分析の集計表、フォーマット揃えの表、日記チェックの不備一覧は、偶数行と奇数行で背景を変えます。分析表のリスト外の行と、フォーマット揃えの基準行は、交互色より優先して強調します

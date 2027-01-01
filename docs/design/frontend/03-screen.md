@@ -6,10 +6,11 @@
 
 | ルート            | ページ                                                                      | 機能の部品                                                                                                         | 内容                                       |
 | ----------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| `/`               | [app/page.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/page.tsx)                          | [HomeMenu](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/home/components/HomeMenu/HomeMenu.tsx)                                   | 機能メニュー（「日記フォーマット揃え」「日記一覧」「日記分析」へのリンクと説明） |
+| `/`               | [app/page.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/page.tsx)                          | [HomeMenu](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/home/components/HomeMenu/HomeMenu.tsx)                                   | 機能メニュー（「日記フォーマット揃え」「日記一覧」「日記分析」「日記チェック」へのリンクと説明） |
 | `/diary/format/`  | [app/diary/format/page.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/diary/format/page.tsx) | [DiaryFormatWorkflow](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryFormat/components/DiaryFormatWorkflow/DiaryFormatWorkflow.tsx) | 判別からフォーマット揃えまでの手順の画面 |
 | `/diary/records/` | [app/diary/records/page.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/diary/records/page.tsx) | [DiaryRecordList](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/components/DiaryRecordList/DiaryRecordList.tsx) | 日記の行を条件で検索し、一覧で表示する画面 |
 | `/diary/analysis/` | [app/diary/analysis/page.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/diary/analysis/page.tsx) | [DiaryAnalysisView](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/components/DiaryAnalysisView/DiaryAnalysisView.tsx) | 一覧と同じ条件の行を、列と分析タイプでグラフと集計表にする画面 |
+| `/diary/check/`   | [app/diary/check/page.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/diary/check/page.tsx) | [DiaryCheckView](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryCheck/components/DiaryCheckView/DiaryCheckView.tsx) | 全期間の日記 Excel の不足と不整合を確認する画面 |
 
 共通レイアウト（[app/layout.tsx](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/app/layout.tsx)）は `<html lang="ja">` とタイトル「マラソン日記 Excel」（[config/site.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/config/site.ts) の `SITE_CONFIG`）を設定します。ヘッダやフッタはありません。各機能の画面には「← トップへ」のリンクを置きます。
 
@@ -280,6 +281,24 @@ stateDiagram-v2
 | `Pie`           | 円グラフ。値が 0 の区分は除く（値の種類が少ない値ごとの集計）                              |
 | `Line`          | 折れ線グラフ（推移）。`series` があるときは値ごとの合計時間（時間）の折れ線を重ねる         |
 | `Table`、`None` | グラフを出さない（基本統計、エラー）。行が無いときも出さない                                |
+
+## 日記チェック（DiaryCheckView）
+
+画面を開くとキャッシュを使ってチェックします。「再チェック」はキャッシュを捨てて読み直します。原本は書き換えません。不備は 1 ページ 100 件ずつ出します。判定の規則は [日記チェックの仕様](../../diary-check-spec.md) を参照してください。
+
+| 部品                     | 内容                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ |
+| 「← トップへ」           | トップへ戻る                                                                                           |
+| 見出し                   | 「日記チェック」と「再チェック」（読み込み中は押せない）                                               |
+| 説明                     | 「全期間の日記 Excel の不足と不整合を確認します。原本は書き換えません。」                             |
+| 読み込み中               | 「読み込み中...（Excel が多い場合は初回に1分程度かかることがあります）」                               |
+| エラー                   | API の失敗の文言                                                                                       |
+| キャッシュの表示         | `fromCache` が真なら「キャッシュ返却」、偽なら「再読込済み」                                           |
+| 件数                     | ファイル数、データ行、不備（絞り込み前）、表示中（絞り込み後）                                         |
+| 「不備の種類」           | 「すべて」と `issueTypes` の `displayName`。選ぶとページを 1 に戻して取り直す                         |
+| エラー一覧               | 読めなかったファイル、またはカテゴリ列が無いファイル。パスが空ならメッセージだけ                       |
+| ページ送り               | [DiaryCheckPager](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryCheck/components/DiaryCheckPager/DiaryCheckPager.tsx)。「最初」「前へ」「N / M ページ」「次へ」「最後」 |
+| 不備一覧                 | [DiaryCheckIssueList](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryCheck/components/DiaryCheckIssueList/DiaryCheckIssueList.tsx)。場所、列、理由、作業中（作業中の行は「はい」）。無いときは「不備はありません。」 |
 
 ## 現状の課題（日記フォーマット揃え）
 

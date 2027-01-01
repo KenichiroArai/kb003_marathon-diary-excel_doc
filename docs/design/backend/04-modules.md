@@ -86,6 +86,25 @@ classDiagram
 | `DiaryAnalysisService`       | `presentation.service`      | 日記分析のサービス（同上）                                                   |
 | `DiaryRecordPropertiesModel` | `presentation.model`        | `gr003.diary.record.*` の設定（月数、ページの件数、分析の設定）              |
 
+日記チェックの presentation のクラスは次のとおりです。
+
+```mermaid
+classDiagram
+  class DiaryCheckController {
+    check(boolean refresh, String issueType, Integer page, Integer pageSize) DiaryCheckResponse
+  }
+  class DiaryCheckService {
+    <<interface>>
+    check(boolean refresh, String issueType, Integer page, Integer pageSize) DiaryCheckResponse
+  }
+  DiaryCheckController --> DiaryCheckService
+```
+
+| クラス                       | パッケージ                  | 役割                                                                         |
+| ---------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
+| `DiaryCheckController`       | `presentation.controller`   | 日記チェック画面の REST コントローラ（`/api/diary/check`）                   |
+| `DiaryCheckService`          | `presentation.service`      | 日記チェックのサービス（application に求めるインタフェース）                 |
+
 ## application
 
 ```mermaid
@@ -199,6 +218,36 @@ classDiagram
 | `DiaryAnalysisLogic`            | `application.logic`                | 列と分析タイプでの集計（同上）                                                             |
 | 業務モデル                      | `application.model`                | 日記の行、読み込み結果、検索条件、分析結果（[02. データ設計](02-data.md)）                 |
 | 日記一覧・分析の列挙型          | `application.types`                | 列、データ型、分析タイプ、グラフ、選択肢の出どころ、並び順、粒度、要約の項目名（[列挙型](#列挙型)） |
+
+日記チェックの application のクラスは次のとおりです。
+
+```mermaid
+classDiagram
+  class DiaryCheckServiceImpl {
+    -DiaryCheckResultModel cachedResult
+    check(boolean refresh, String issueType, Integer page, Integer pageSize) DiaryCheckResponse
+  }
+  class DiaryCheckLoadLogic {
+    <<interface>>
+    clearCache()
+    load(Path rootDir) DiaryCheckLoadModel
+  }
+  class DiaryCheckLogic {
+    <<interface>>
+    check(DiaryCheckLoadModel load) DiaryCheckResultModel
+  }
+  DiaryCheckService <|.. DiaryCheckServiceImpl
+  DiaryCheckServiceImpl --> DiaryCheckLoadLogic
+  DiaryCheckServiceImpl --> DiaryCheckLogic
+```
+
+| クラス                          | パッケージ                         | 役割                                                                                       |
+| ------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| `DiaryCheckServiceImpl`         | `application.service.impl`         | ルートの確認、再読込時のキャッシュと判定結果の破棄、読み込みと判定、キャッシュ済み判定の再利用、種類の絞り込みとページの切り出し、レスポンスへの変換、件数のログ |
+| `DiaryCheckLoadLogic`           | `application.logic`                | 全期間の読み込みとキャッシュ破棄（domain に求めるインタフェース）                          |
+| `DiaryCheckLogic`               | `application.logic`                | 読み込んだ日記の判定（同上）                                                               |
+| 業務モデル                      | `application.model`                | 読み込み結果、不備、判定結果（[02. データ設計](02-data.md)）                               |
+| `DiaryCheckIssueTypes`          | `application.types`                | 不備の種類。画面の絞り込みと理由の文言に使う                                               |
 
 ## domain
 
@@ -339,6 +388,31 @@ classDiagram
 | `DiaryRecordRowMapLogic`         | `domain.logic`                  | 日シートの見出しを列に対応付け、日付を作り、セルを日記の行の値にする                           |
 | `DiaryRecordExcelDao`            | `domain.repository.excel.dao`   | 一覧・分析用の Excel 読み取り（repository に求めるインタフェース）                             |
 
+日記チェックの domain のクラスは次のとおりです。Excel の読み取りは一覧・分析と同じ `DiaryRecordExcelDao` と `DiaryRecordRowMapLogic` を使います。
+
+```mermaid
+classDiagram
+  class DiaryCheckLoadLogicImpl {
+    -Map cache
+    clearCache()
+    load(Path rootDir) DiaryCheckLoadModel
+  }
+  class DiaryCheckLogicImpl {
+    check(DiaryCheckLoadModel load) DiaryCheckResultModel
+    interpretEnd(Long, Long)$ Long
+  }
+  DiaryCheckLoadLogic <|.. DiaryCheckLoadLogicImpl
+  DiaryCheckLogic <|.. DiaryCheckLogicImpl
+  DiaryCheckLoadLogicImpl --> DiaryExcelDao
+  DiaryCheckLoadLogicImpl --> DiaryRecordExcelDao
+  DiaryCheckLoadLogicImpl --> DiaryRecordRowMapLogic
+```
+
+| クラス                           | パッケージ                      | 役割                                                                                           |
+| -------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `DiaryCheckLoadLogicImpl`        | `domain.logic.impl`             | 年月がある全ファイルを並列に読み、ファイルごとにメモリへキャッシュする。カテゴリと最大日を持つ |
+| `DiaryCheckLogicImpl`            | `domain.logic.impl`             | データ行の認識、時系列、各列の判定。最新の最終シートでは開始がある行だけをデータにする         |
+
 ## repository
 
 ```mermaid
@@ -433,4 +507,10 @@ classDiagram
 | `DiaryTrendGranularityTypes`    | `key`、`displayName`                                        | `DAY`、`MONTH`、`YEAR`                                                        |
 | `DiaryAnalysisLabelTypes`       | `displayName`                                               | `BLANK`、`OTHER`、`COUNT`、`TOTAL_DURATION`、`BLANK_COUNT`、`MIN`、`MAX`、`AVERAGE`、`MEDIAN`、`DISTINCT_COUNT`、`NOT_IN_LIST_COUNT`、`PERIOD_COUNT`、`HOUR_SUFFIX`、`RANGE_SEPARATOR` |
 
-キーは画面と API でやり取りするため、PascalCase の英字（`Category`、`Frequency`、`HorizontalBar` など）にしています。
+日記チェックの列挙型は次のとおりです。
+
+| 列挙型                          | 実際に使う値                                                | 主な定数                                                                      |
+| ------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `DiaryCheckIssueTypes`          | `key`、`displayName`、`detail`                              | `NUMBER_MISSING`、`NUMBER_NOT_FROM_ONE`、`NUMBER_NOT_SEQUENTIAL`、`START_MISSING`、`START_AFTER_END`、`START_BEFORE_PREVIOUS`、`END_MISSING`、`END_BEFORE_START`、`DURATION_MISMATCH`、`TICKET_NUMBER_MISSING`、`CATEGORY_MISSING`、`CATEGORY_NOT_IN_LIST`、`SEQUENCE_MISSING`、`SEQUENCE_MISMATCH`、`CONTENT_MISSING`、`TICKET_STATUS_NOT_DONE` |
+
+キーは画面と API でやり取りするため、PascalCase の英字（`Category`、`Frequency`、`HorizontalBar`、`TicketStatusNotDone` など）にしています。

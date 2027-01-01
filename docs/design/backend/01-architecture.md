@@ -19,19 +19,19 @@ gr003_marathon-diary-excel/
       types/msg/                  # Gr003GenMsgTypes、Gr003LogMsgTypes、Gr003ValMsgTypes
     diary/                        # 機能パッケージ（日記の Excel 全般）
       presentation/               # REST API の入出力層
-        controller/               # DiaryFormatController、DiaryRecordController、DiaryAnalysisController
-        service/                  # DiaryTypeService、DiaryFormatService、DiaryRecordService、DiaryAnalysisService（実装は application）
+        controller/               # DiaryFormatController、DiaryRecordController、DiaryAnalysisController、DiaryCheckController
+        service/                  # DiaryTypeService、DiaryFormatService、DiaryRecordService、DiaryAnalysisService、DiaryCheckService（実装は application）
         model/                    # DiaryPropertiesModel、DiaryRecordPropertiesModel（@ConfigurationProperties）
         dto/                      # リクエスト・レスポンス（API 境界の JSON の形）
       application/                # ユースケース
-        service/impl/             # DiaryTypeServiceImpl、DiaryFormatServiceImpl、DiaryRecordServiceImpl、DiaryAnalysisServiceImpl
-        logic/                    # DiaryTypeSurveyLogic、DiaryFormatAlignLogic、DiaryRecordLoadLogic、DiaryRecordFilterLogic、DiaryAnalysisLogic（実装は domain）
+        service/impl/             # DiaryTypeServiceImpl、DiaryFormatServiceImpl、DiaryRecordServiceImpl、DiaryAnalysisServiceImpl、DiaryCheckServiceImpl
+        logic/                    # DiaryTypeSurveyLogic、DiaryFormatAlignLogic、DiaryRecordLoadLogic、DiaryRecordFilterLogic、DiaryAnalysisLogic、DiaryCheckLoadLogic、DiaryCheckLogic（実装は domain）
                                   # DiaryRecordQueryLogic、DiaryRecordRequestLogic、DiaryRecordFormatLogic（自層の部品）
-        model/                    # 業務モデル（判別結果、揃えの結果、日記の行、検索条件、分析結果など）
-        types/                    # DaySheetNamingTypes、DiaryTypeFileHintReasonTypes、日記一覧・分析の列挙型（列、データ型、分析タイプ、グラフなど）
+        model/                    # 業務モデル（判別結果、揃えの結果、日記の行、検索条件、分析結果、日記チェックの結果など）
+        types/                    # DaySheetNamingTypes、DiaryTypeFileHintReasonTypes、日記一覧・分析の列挙型（列、データ型、分析タイプ、グラフなど）、DiaryCheckIssueTypes
       domain/                     # 共通ロジック
         logic/                    # DiaryTypeClassifyLogic、DiaryFormatHeaderRules、DiaryRecordRowMapLogic（自層の部品）
-        logic/impl/               # 判別・揃え・一覧の読み込み・絞り込み・分析のロジックの実装と、並列処理のタスク
+        logic/impl/               # 判別・揃え・一覧の読み込み・絞り込み・分析・日記チェックのロジックの実装と、並列処理のタスク
         repository/excel/dao/     # DiaryExcelDao、DiaryFormatExcelDao、DiaryRecordExcelDao（実装は repository）
         dto/                      # repository と受け渡す DTO
         types/                    # DiaryFileNameTypes、DiarySheetPatternTypes
@@ -50,8 +50,8 @@ gr003_marathon-diary-excel/
 | 層                | 役割                                                                                                |
 | ----------------- | --------------------------------------------------------------------------------------------------- |
 | `presentation/`   | HTTP リクエストと設定ファイルを受け取り、サービスを呼ぶ。業務結果を API レスポンスへ変換する        |
-| `application/`    | 判別・揃え・バックアップ、一覧の検索・分析の一連の流れを組み立てる。判別結果のキャッシュを持つ。列や分析タイプなどの定義（列挙型）を持つ |
-| `domain/`         | ファイルの分類、タイプの集計、基準と確認位置の算出、並列実行。日記の行の読み込み（キャッシュ）、絞り込み、集計。repository に求めるインタフェースを持つ |
+| `application/`    | 判別・揃え・バックアップ、一覧の検索・分析、日記チェックの一連の流れを組み立てる。判別結果のキャッシュを持つ。列や分析タイプ、不備の種類などの定義（列挙型）を持つ |
+| `domain/`         | ファイルの分類、タイプの集計、基準と確認位置の算出、並列実行。日記の行の読み込み（キャッシュ）、絞り込み、集計、日記チェックの判定。repository に求めるインタフェースを持つ |
 | `infrastructure/` | `.env` の読み込みとメッセージの取得。業務の判断や機能固有の設定値は持たない                         |
 | `repository/`     | POI による Excel の読み取り・書き込みと、ルートのコピー                                             |
 
@@ -77,8 +77,8 @@ flowchart LR
 
 | 呼ぶ側       | 自層に置くもの                                                            | 実装する層  |
 | ------------ | ------------------------------------------------------------------------- | ----------- |
-| presentation | `DiaryTypeService`、`DiaryFormatService`、`DiaryRecordService`、`DiaryAnalysisService`、`DiaryPropertiesModel`、`DiaryRecordPropertiesModel`、API の DTO | application |
-| application  | `DiaryTypeSurveyLogic`、`DiaryFormatAlignLogic`、`DiaryRecordLoadLogic`、`DiaryRecordFilterLogic`、`DiaryAnalysisLogic`、業務モデル、列挙型 | domain      |
+| presentation | `DiaryTypeService`、`DiaryFormatService`、`DiaryRecordService`、`DiaryAnalysisService`、`DiaryCheckService`、`DiaryPropertiesModel`、`DiaryRecordPropertiesModel`、API の DTO | application |
+| application  | `DiaryTypeSurveyLogic`、`DiaryFormatAlignLogic`、`DiaryRecordLoadLogic`、`DiaryRecordFilterLogic`、`DiaryAnalysisLogic`、`DiaryCheckLoadLogic`、`DiaryCheckLogic`、業務モデル、列挙型 | domain      |
 | domain       | `DiaryExcelDao`、`DiaryFormatExcelDao`、`DiaryRecordExcelDao`、DTO        | repository  |
 
 - infrastructure は全層から参照してよい。infrastructure から他の層は参照しない
@@ -192,6 +192,44 @@ flowchart TB
 
 `DiaryAnalysisLogicImpl`（domain）は、要約の時間や数値の表示に application の `DiaryRecordFormatLogic` を使います（domain から application への参照なので許可される）。
 
+日記チェックのコンポーネントは次のとおりです。読み込みは一覧・分析と同じ DAO と `DiaryRecordRowMapLogic` を使い、判定は `DiaryCheckLogicImpl` が行います。
+
+```mermaid
+flowchart TB
+  subgraph presentationLayer3 [presentation]
+    checkController["DiaryCheckController"]
+    diaryProps3["DiaryPropertiesModel"]
+  end
+  subgraph applicationLayer3 [application]
+    checkService["DiaryCheckServiceImpl"]
+  end
+  subgraph domainLayer3 [domain]
+    checkLoadLogic["DiaryCheckLoadLogicImpl（メモリのキャッシュ）"]
+    checkLogic["DiaryCheckLogicImpl"]
+    rowMapLogic3["DiaryRecordRowMapLogic"]
+    classifyLogic3["DiaryTypeClassifyLogic"]
+    headerRules3["DiaryFormatHeaderRules"]
+  end
+  subgraph repositoryLayer3 [repository]
+    excelDao3["DiaryExcelDaoImpl（ファイルの列挙）"]
+    recordDao3["DiaryRecordExcelDaoImpl"]
+  end
+  diaryFiles3["マラソン日記の Excel"]
+
+  checkController -->|"DiaryCheckService"| checkService
+  checkService -->|"DiaryPropertiesModel"| diaryProps3
+  checkService -->|"DiaryCheckLoadLogic"| checkLoadLogic
+  checkService -->|"DiaryCheckLogic"| checkLogic
+  checkLoadLogic -->|"DiaryExcelDao"| excelDao3
+  checkLoadLogic -->|"DiaryRecordExcelDao"| recordDao3
+  checkLoadLogic --> rowMapLogic3
+  rowMapLogic3 --> classifyLogic3
+  rowMapLogic3 --> headerRules3
+  recordDao3 --> classifyLogic3
+  excelDao3 -->|"列挙"| diaryFiles3
+  recordDao3 -->|"読み取り"| diaryFiles3
+```
+
 ## 起動
 
 [MarathonDiaryExcelApplication](https://github.com/KenichiroArai/gr003_marathon-diary-excel/blob/main/src/main/java/kmg/gr/gr003/marathondiaryexcel/MarathonDiaryExcelApplication.java) の `main` は、次の 2 つだけを行います。`@ConfigurationPropertiesScan` で presentation の設定クラスを読み込みます。
@@ -219,13 +257,14 @@ flowchart TB
 
 | 種類                                                         | アノテーション    | クラス                                                                     |
 | ------------------------------------------------------------ | ----------------- | -------------------------------------------------------------------------- |
-| コントローラ                                                 | `@RestController` | `DiaryFormatController`、`DiaryRecordController`、`DiaryAnalysisController` |
-| サービス（`service/impl/`）                                  | `@Service`        | `DiaryTypeServiceImpl`、`DiaryFormatServiceImpl`、`DiaryRecordServiceImpl`、`DiaryAnalysisServiceImpl` |
-| ロジック                                                     | `@Component`      | `DiaryTypeSurveyLogicImpl`、`DiaryFormatAlignLogicImpl`、`DiaryTypeClassifyLogic`、`DiaryFormatHeaderRules`、`DiaryRecordQueryLogic`、`DiaryRecordRequestLogic`、`DiaryRecordFormatLogic`、`DiaryRecordLoadLogicImpl`、`DiaryRecordFilterLogicImpl`、`DiaryAnalysisLogicImpl`、`DiaryRecordRowMapLogic` |
+| コントローラ                                                 | `@RestController` | `DiaryFormatController`、`DiaryRecordController`、`DiaryAnalysisController`、`DiaryCheckController` |
+| サービス（`service/impl/`）                                  | `@Service`        | `DiaryTypeServiceImpl`、`DiaryFormatServiceImpl`、`DiaryRecordServiceImpl`、`DiaryAnalysisServiceImpl`、`DiaryCheckServiceImpl` |
+| ロジック                                                     | `@Component`      | `DiaryTypeSurveyLogicImpl`、`DiaryFormatAlignLogicImpl`、`DiaryTypeClassifyLogic`、`DiaryFormatHeaderRules`、`DiaryRecordQueryLogic`、`DiaryRecordRequestLogic`、`DiaryRecordFormatLogic`、`DiaryRecordLoadLogicImpl`、`DiaryRecordFilterLogicImpl`、`DiaryAnalysisLogicImpl`、`DiaryRecordRowMapLogic`、`DiaryCheckLoadLogicImpl`、`DiaryCheckLogicImpl` |
 | DAO の実装                                                   | `@Repository`     | `DiaryExcelDaoImpl`、`DiaryFormatExcelDaoImpl`、`DiaryRecordExcelDaoImpl`  |
 | メッセージ                                                   | `@Component`      | `MarathonDiaryExcelMessageSource`                                                       |
 
 - 現状の Bean はすべてシングルトンです。`initialize` で状態を持つ Bean（prototype）はまだありません。状態を持たせるときは [gr003 の AGENTS.md](https://github.com/KenichiroArai/gr003_marathon-diary-excel/blob/main/AGENTS.md) の DI のルール（`initialize`、`@Scope("prototype")`、`ObjectProvider`）に従います
 - 例外として `DiaryTypeServiceImpl` は判別結果のキャッシュ（`volatile` のフィールド）を持ちます。ルートは起動時に固定なので、アプリケーション全体で 1 つのキャッシュを共有します
 - 同じく `DiaryRecordLoadLogicImpl` は、日記一覧・分析の読み込み結果をファイルのパスごとに `ConcurrentHashMap` で持ちます（メモリだけ。更新日時が変わったファイルだけ読み直す）
+- `DiaryCheckLoadLogicImpl` も、日記チェック用の読み込み結果を同じやり方で持ちます。一覧・分析のキャッシュとは別です
 - 並列処理の 1 ファイル分のタスク（`DiaryTypeFileSurveyTask`、`DiaryFormatAlignFileTask`）は Bean ではなく、ロジックが実行のたびに `new` で作ります（[03. 処理設計](03-processing.md)）

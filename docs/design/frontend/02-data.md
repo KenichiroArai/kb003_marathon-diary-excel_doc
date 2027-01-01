@@ -3,7 +3,7 @@
 [設計書の目次へ戻る](../frontend.md)
 
 画面が扱うデータは、すべて REST API のレスポンスです。画面は Excel を直接読まず、ブラウザに保存もしません（状態はページを開いている間だけメモリに持ちます）。
-各項目の意味と JSON の例は [日記 Excel の判別と揃えの仕様](../../diary-format-spec.md#api-の-json-形式) と [日記一覧・分析の仕様](../../diary-record-spec.md#api-の-json-形式) を参照してください。
+各項目の意味と JSON の例は [日記 Excel の判別と揃えの仕様](../../diary-format-spec.md#api-の-json-形式)、[日記一覧・分析の仕様](../../diary-record-spec.md#api-の-json-形式)、[日記チェックの仕様](../../diary-check-spec.md#api-の-json-形式) を参照してください。
 日記一覧と日記分析の検索条件、分析の選択は URL クエリに持ちます（ブラウザの保存領域は使いません）。
 
 ## API の呼び出し
@@ -36,6 +36,12 @@ API は [shared/lib/apiClient.ts](https://github.com/KenichiroArai/mk003_maratho
 | [fetchDiaryRecordMeta](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/api/fetchDiaryRecordMeta.ts) | `GET /api/diary/records/meta` | `fromYearMonth`、`toYearMonth`（空なら付けない） | `DiaryRecordMetaResponse` |
 | [postDiaryRecordSearch](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/api/postDiaryRecordSearch.ts) | `POST /api/diary/records/search` | `DiaryRecordSearchRequest` | `DiaryRecordSearchResponse` |
 | [postDiaryAnalysis](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/api/postDiaryAnalysis.ts) | `POST /api/diary/analysis` | `DiaryAnalysisRequest` | `DiaryAnalysisResponse` |
+
+日記チェックの API 呼び出しは `marathonDiaryExcel/diaryCheck/api/` に置きます。
+
+| 関数                                                                                       | API                                | 入力                         | 戻り値                      |
+| ------------------------------------------------------------------------------------------ | ---------------------------------- | ---------------------------- | --------------------------- |
+| [fetchDiaryCheck](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryCheck/api/fetchDiaryCheck.ts) | `GET /api/diary/check` | `refresh`、`issueType`、`page`。`pageSize` は 100 | `DiaryCheckResponse` |
 
 ## レスポンスとリクエストの型
 
@@ -245,6 +251,49 @@ classDiagram
   DiaryAnalysisResponse "1" --> "*" DiaryAnalysisSeries
 ```
 
+### 日記チェックの型
+
+[diaryCheck.ts](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryCheck/model/diaryCheck.ts) に置きます。バックエンドの DTO と同じ形です。
+
+```mermaid
+classDiagram
+  class DiaryCheckResponse {
+    fileCount: number
+    recordCount: number
+    issueCount: number
+    matchedCount: number
+    page: number
+    pageSize: number
+    pageCount: number
+    fromCache: boolean
+    issueTypes: DiaryCheckIssueType[]
+    issues: DiaryCheckIssue[]
+    errors: DiaryCheckError[]
+  }
+  class DiaryCheckIssueType {
+    key: string
+    displayName: string
+  }
+  class DiaryCheckIssue {
+    relativePath: string
+    sheetName: string
+    rowNumber: number
+    columnKey: string
+    columnLabel: string
+    issueType: string
+    reason: string
+    inProgress: boolean
+  }
+  class DiaryCheckError {
+    path: string
+    message: string
+    sheetNames: string[]
+  }
+  DiaryCheckResponse "1" --> "*" DiaryCheckIssueType
+  DiaryCheckResponse "1" --> "*" DiaryCheckIssue
+  DiaryCheckResponse "1" --> "*" DiaryCheckError
+```
+
 ## 画面で作るデータ
 
 レスポンスから、表示や操作のためのデータを `lib/` の純粋関数で作ります。詳細は [04. モジュール設計](04-modules.md) を参照してください。
@@ -263,6 +312,8 @@ classDiagram
 | 選択肢で絞り込む列         | `listChoiceColumns`（選択肢がある列と、URL で選択中の値がある列）と `listChoiceOptions`（選択中で選択肢に無い値を後ろに足す） |
 | 分析の選択                 | `parseAnalysisSelection` で URL クエリから読み、`resolveAnalysisSelection` で列・分析タイプ・粒度の既定値を補う。`buildAnalysisRequest` で API のリクエストにする |
 | グラフの点                 | `buildChartPoints`、`buildPiePoints`（値が 0 の区分を除く）、`buildSeriesPoints`（推移の系列）    |
+| 表示する不備               | API が `issueType` で絞り、`page` の分だけ返す。画面は件数とページ送りを出す                     |
+| 不備の場所                 | `formatIssueLocation`（ファイル全体ならパスだけ。それ以外は `相対パス / シート名 / N 行目`）     |
 
 ## エラーの表示
 
@@ -276,3 +327,5 @@ classDiagram
 | 日記一覧・分析の API の失敗      | フック（`useDiaryRecordMeta`、`useDiaryRecordSearch`、`useDiaryAnalysis`）の `error` を画面に表示する。読み込み中は前の結果を残す |
 | 日記一覧・分析で読めなかったファイル | レスポンスの `errors` を `DiaryRecordErrorList` で表示する（ルートが未設定のときのメッセージも同じ）  |
 | 時間の入力が読めない             | 条件フォームに「時間は H:mm（例: 1:30）か分（例: 90）で入力してください。」を出し、送信しない。条件フォームを閉じているときは開く |
+| 日記チェックの API の失敗        | フック（`useDiaryCheck`）の `error` を画面に表示する。`data` は `null` に戻す                   |
+| 日記チェックで読めなかったファイル | レスポンスの `errors` を「エラー」の一覧で表示する（ルートが未設定のときのメッセージも同じ）     |

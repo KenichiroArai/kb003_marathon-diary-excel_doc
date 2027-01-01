@@ -25,6 +25,14 @@
 | domain                   | `DiaryRecordLoadLogicImplTest`、`DiaryRecordRowMapLogicTest`、`DiaryRecordFilterLogicImplTest`、`DiaryAnalysisLogicImplTest` | 単体（モック、または一時フォルダに作った Excel） |
 | repository               | `DiaryRecordExcelDaoImplTest`                                                                                       | 一時フォルダ（`@TempDir`）に作った Excel（日シートと「リスト」シート） |
 
+日記チェックのテストは次のとおりです。
+
+| 対象                     | 主なテストクラス                                                                                                   | 方法                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| presentation             | `DiaryCheckControllerTest`、`DiaryCheckDtosTest`                                                                   | `@WebMvcTest` と `@MockitoBean`、単体 |
+| application              | `DiaryCheckServiceImplTest`、`DiaryCheckIssueTypesTest`、`DiaryCheckModelsTest`                                     | 単体（モック）                       |
+| domain                   | `DiaryCheckLoadLogicImplTest`、`DiaryCheckLogicImplTest`                                                           | 単体（モック、または一時フォルダに作った Excel） |
+
 - 実際のマラソン日記のルートは使いません。Excel はテストの中で POI で作ります
 - テストの値（カテゴリ名、内容、チケット番号、パス）はすべて架空の値（`カテゴリA`、`作業X　テスト内容`、`#0001`、`D:\path\to\マラソン日記` など）にし、実データの値を書きません
 - ローカルの `.env` の有無にも依存させません。`.env` を読むテストは `@TempDir` に `.env` を作ります
@@ -61,8 +69,8 @@
 | 項目                         | 現状                                                                                       | 目標                                                  |
 | ---------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
 | メッセージの定義             | 各列挙型とプロパティは `NONE`（指定無し）だけ                                              | 出力箇所ごとに固有のコードを採番する                  |
-| ログの文面                   | `DiaryTypeServiceImpl`、`DiaryFormatServiceImpl`、`DiaryRecordServiceImpl`、`DiaryAnalysisServiceImpl` で文字列リテラルを直接書いている（開始・完了・キャッシュ返却・バックアップ・件数） | `Gr003LogMsgTypes` と `getLogMessage` で取得する      |
-| API のエラー文言             | `MARATHON_DIARY_ROOT_DIR が未設定です`、`日シートがありません`、`列「…」では「…」の分析を使えません` などを文字列リテラルで持つ | `Gr003GenMsgTypes` に定義する                         |
+| ログの文面                   | `DiaryTypeServiceImpl`、`DiaryFormatServiceImpl`、`DiaryRecordServiceImpl`、`DiaryAnalysisServiceImpl`、`DiaryCheckServiceImpl` で文字列リテラルを直接書いている（開始・完了・キャッシュ返却・バックアップ・件数） | `Gr003LogMsgTypes` と `getLogMessage` で取得する      |
+| API のエラー文言             | `MARATHON_DIARY_ROOT_DIR が未設定です`、`日シートがありません`、`列「…」では「…」の分析を使えません`、`リストにカテゴリ列がありません` などを文字列リテラルで持つ | `Gr003GenMsgTypes` に定義する                         |
 | 揃えの状態                   | `planned` などを各実装クラスの文字列定数で持つ                                             | 列挙型（`XxxTypes`）にする                            |
 
 ### ログの設定
@@ -84,7 +92,7 @@ mvn clean package
 mvn test -Dskip.frontend=true
 
 # 起動（http://localhost:8080/）
-java -jar target/gr003_marathon-diary-excel-0.2.0.jar
+java -jar target/gr003_marathon-diary-excel-0.3.0.jar
 ```
 
 Maven のフェーズとプラグインの関係は次のとおりです。
