@@ -21,6 +21,7 @@ docs/
   diary-record-spec.md # 日記一覧・分析の仕様（列とデータ型、日付、「リスト」シート、検索条件、分析タイプとグラフ）
   diary-check-spec.md  # 日記チェックの仕様（対象、データ行、作業中、各列の判定、24:00 の解釈、JSON）
   coding-rules.md      # Java と TypeScript に共通するコーディングルール
+  project-rules.md     # GitHub プロジェクトの日付と、コミット・プッシュの扱い
   design.md            # 設計書の入口（フロントエンドとバックエンドへの案内）
   design/frontend.md   # フロントエンド設計書の入口（目次）
   design/frontend/     # フロントエンド設計書の各章（01-architecture.md 〜 05-quality.md）
@@ -35,7 +36,7 @@ vba/                   # ローカル Excel 用の VBA マクロ（ビルド・�
 
 ## ドキュメントの置き場所
 
-- 複数のリポジトリにまたがる内容（全体構成、日記 Excel の判別と揃えの仕様、API の JSON 形式、共通ルール）と設計書は本リポジトリに置く
+- 複数のリポジトリにまたがる内容（全体構成、日記 Excel の判別と揃えの仕様、API の JSON 形式、共通ルール、GitHub プロジェクトの日付、コミットとプッシュ）と設計書は本リポジトリに置く
 - 言語ごとの作業ルール（Java のパッケージ構成、TypeScript の構成ルールなど）は、各リポジトリの `AGENTS.md` に置く
 - 同じ内容を複数の場所に書かない。詳細はどちらか一方に書き、もう一方からはリンクする
 
@@ -46,6 +47,20 @@ vba/                   # ローカル Excel 用の VBA マクロ（ビルド・�
 - 他のリポジトリのファイルへのリンクは、GitHub の URL（`https://github.com/KenichiroArai/<リポジトリ>/blob/main/<パス>`）で書く。本リポジトリ内のリンクは相対パスで書く
 - 図は Mermaid で書く。ノードの ID に空白を入れず、色やスタイルは指定しない
 - 新しい章を追加した場合は、関係する設計書の目次（`design/frontend.md` または `design/backend.md`）と `README.md` の一覧も更新する
+
+## GitHub プロジェクトの日付
+
+- プロジェクトに載せた Issue には開始日を入れる。指定がなければ当日とする
+- Issue をクローズするときは、期日と完了日を入れる。期日は完了日と同じでよい
+- 親 Issue のクローズは手動で行う
+- 詳細は [docs/project-rules.md](docs/project-rules.md) に従う
+
+## コミットとプッシュ
+
+- コミットコメントは日本語で作成する。詳細で長くてもよい
+- コミットとプッシュは、指示があった場合だけ行う
+- 特定の指示がある場合は、その特定の指示を優先する
+- 詳細は [docs/project-rules.md](docs/project-rules.md) に従う
 
 ## 日記データの秘匿性
 
@@ -69,6 +84,7 @@ vba/                   # ローカル Excel 用の VBA マクロ（ビルド・�
 | 画面のコード・設定（mk003）                             | `docs/design/frontend.md` と `docs/design/frontend/` の全章を見直す         |
 | ビルド・配信の構成、リポジトリの構成                    | `docs/overview.md`、`docs/design/frontend/05-quality.md`、`docs/design/backend/05-quality.md` |
 | 共通のコーディングルール                                | `docs/coding-rules.md` と各リポジトリの `AGENTS.md`                         |
+| GitHub プロジェクトの日付、コミットとプッシュ           | `docs/project-rules.md`                                                     |
 | VBA マクロ                                              | `vba/README.md`、必要なら `docs/overview.md`                                |
 
 ## やってはいけないこと

@@ -20,6 +20,7 @@
 | [日記一覧・分析の仕様](diary-record-spec.md)       | 読み込む列とデータ型、日付の作り方、「リスト」シートの読み方、検索条件、分析タイプとグラフの対応、API の JSON 形式 |
 | [日記チェックの仕様](diary-check-spec.md)         | 対象ファイル、データ行、作業中、各列の判定、`24:00` の解釈、API の JSON 形式 |
 | [共通のコーディングルール](coding-rules.md)        | Java と TypeScript に共通するルールの要点                                        |
+| [GitHub プロジェクトと作業のルール](project-rules.md) | 開始日、期日、完了日の入れ方。コミットコメントは日本語。コミットとプッシュは指示があった場合だけ行い、特定の指示を優先する |
 
 ## ルールの置き場所
 
@@ -29,6 +30,7 @@
 | Java の構成ルールとコーディングルール                | [gr003 の AGENTS.md](https://github.com/KenichiroArai/gr003_marathon-diary-excel/blob/main/AGENTS.md) |
 | 画面の構成ルールと TypeScript のコーディングルール   | [mk003 の AGENTS.md](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/AGENTS.md) |
 | 使い方、セットアップ、エンドポイント一覧             | [gr003 の README.md](https://github.com/KenichiroArai/gr003_marathon-diary-excel/blob/main/README.md) |
+| GitHub プロジェクトの日付と、コミット・プッシュの扱い | [project-rules.md](project-rules.md)         |
 | VBA マクロの使い方                                   | [vba/README.md](../vba/README.md)            |
 
 ルールの本文は各 `AGENTS.md` を正とし、設計書では要点と参照先だけを記述します。

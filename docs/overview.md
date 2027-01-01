@@ -14,7 +14,7 @@ KMG シリーズの第 3 弾として、次の 3 つのリポジトリで構成�
 | --- | --- | --- |
 | [gr003_marathon-diary-excel](https://github.com/KenichiroArai/gr003_marathon-diary-excel) | バックエンド | Spring Boot の REST API（`/api/**`）。Excel の走査・分類・揃え・バックアップと、一覧の検索・分析・チェックを行う。mk003 の静的エクスポートを jar に同梱して配信する |
 | [mk003_marathon-diary-excel_web-next](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next) | フロントエンド | Next.js の画面。静的エクスポートし、gr003 の jar に同梱する |
-| kb003_marathon-diary-excel_doc（本リポジトリ） | ドキュメント | 設計書、横断的なドキュメント（本書、判別と揃えの仕様、一覧・分析の仕様、日記チェックの仕様、共通ルール）、VBA マクロ |
+| kb003_marathon-diary-excel_doc（本リポジトリ） | ドキュメント | 設計書、横断的なドキュメント（本書、判別と揃えの仕様、一覧・分析の仕様、日記チェックの仕様、共通ルール、GitHub プロジェクトと作業のルール）、VBA マクロ |
 
 ## 構成要素
 
