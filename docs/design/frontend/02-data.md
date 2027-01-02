@@ -41,7 +41,7 @@ API は [shared/lib/apiClient.ts](https://github.com/KenichiroArai/mk003_maratho
 
 | 関数                                                                                       | API                                | 入力                         | 戻り値                      |
 | ------------------------------------------------------------------------------------------ | ---------------------------------- | ---------------------------- | --------------------------- |
-| [fetchDiaryCheck](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryCheck/api/fetchDiaryCheck.ts) | `GET /api/diary/check` | `refresh`、`year`、`yearMonth`、`issueType`、`page`。`pageSize` は 100 | `DiaryCheckResponse` |
+| [fetchDiaryCheck](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryCheck/api/fetchDiaryCheck.ts) | `GET /api/diary/check` | `refresh`、`year`、`yearMonth`、`issueType`、`keyword`、`page`。`pageSize` は 100 | `DiaryCheckResponse` |
 
 ## レスポンスとリクエストの型
 
@@ -333,8 +333,9 @@ classDiagram
 | 選択肢で絞り込む列         | `listChoiceColumns`（選択肢がある列と、URL で選択中の値がある列）と `listChoiceOptions`（選択中で選択肢に無い値を後ろに足す） |
 | 分析の選択                 | `parseAnalysisSelection` で URL クエリから読み、`resolveAnalysisSelection` で列・分析タイプ・粒度の既定値を補う。`buildAnalysisRequest` で API のリクエストにする |
 | グラフの点                 | `buildChartPoints`、`buildPiePoints`（値が 0 の区分を除く）、`buildSeriesPoints`（推移の系列）    |
-| チェックのグラフの点       | `yearChartPoints`、`yearMonthChartPoints`、`issueTypeChartPoints`。年月は `yearMonthOptions` で選んだ年の月だけにする |
-| 表示する不備               | API が `year`、`yearMonth`、`issueType` で絞り、`page` の分だけ返す。画面は件数とページ送りを出す |
+| チェックのグラフの点       | `yearChartPoints`、`yearMonthChartPoints`、`issueTypeChartPoints`。年月は `yearMonthOptions`。年が空なら全期間、年があるときはその年の月 |
+| チェックの構成比           | `countRatios`。件数の合計に対する割合                                                                |
+| 表示する不備               | API が `year`、`yearMonth`、`issueType`、`keyword` で絞り、`page` の分だけ返す。画面は件数とページ送りを出す。ファイル数・データ行・不備は先頭の絞り込みに合わせ、表示中は検索後。種類の選択肢は `issueTypes` で、今の年・年月にあるものだけ。年または年月を変えたときは種類を空にする |
 | 不備の場所                 | `formatIssueLocation`（ファイル全体ならパスだけ。それ以外は `相対パス / シート名 / N 行目`）     |
 
 ## エラーの表示

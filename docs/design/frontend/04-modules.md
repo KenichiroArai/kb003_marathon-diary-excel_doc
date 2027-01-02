@@ -47,11 +47,14 @@
 
 | コンポーネント        | 場所                                                         | 役割                                                                                              | `"use client"` |
 | --------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | -------------- |
-| `DiaryCheckView`      | `marathonDiaryExcel/diaryCheck/components/DiaryCheckView/`   | チェック画面。件数、年・年月・種類のグラフと絞り込み、エラー、ページ送り、不備一覧を出す。年、年月、種類、ページを持つ | あり           |
+| `DiaryCheckView`      | `marathonDiaryExcel/diaryCheck/components/DiaryCheckView/`   | チェック画面。先頭の絞り込み、件数、年・年月・種類の棒と円、まとまり一覧、エラー、検索、ページ送り、不備一覧を出す。年、年月、種類、検索語、ページを持つ | あり           |
+| `DiaryCheckSection`   | `marathonDiaryExcel/diaryCheck/components/DiaryCheckSection/` | 見出しを押して中身を展開する                                                         | なし           |
 | `DiaryCheckChart`     | `marathonDiaryExcel/diaryCheck/components/DiaryCheckChart/`  | 件数の棒グラフ。棒を押すと `onSelect` を呼ぶ                                                     | あり           |
+| `DiaryCheckPieChart`  | `marathonDiaryExcel/diaryCheck/components/DiaryCheckPieChart/` | 件数の円グラフ。区分を押すと `onSelect` を呼ぶ                                                 | あり           |
+| `DiaryCheckCountTable` | `marathonDiaryExcel/diaryCheck/components/DiaryCheckCountTable/` | まとまりごとの件数と構成比。ヘッダー固定で中をスクロールする。行を押すと `onSelect` を呼ぶ | なし           |
 | `DiaryCheckErrorList` | `marathonDiaryExcel/diaryCheck/components/DiaryCheckErrorList/` | エラーをメッセージごとにまとめ、ファイル一覧を折りたたむ                                         | なし           |
 | `DiaryCheckPager`     | `marathonDiaryExcel/diaryCheck/components/DiaryCheckPager/`  | ページ送り（最初、前へ、次へ、最後）                                                              | なし           |
-| `DiaryCheckIssueList` | `marathonDiaryExcel/diaryCheck/components/DiaryCheckIssueList/` | 不備の表。無いときは「不備はありません。」                                                       | なし           |
+| `DiaryCheckIssueList` | `marathonDiaryExcel/diaryCheck/components/DiaryCheckIssueList/` | 不備の表。ヘッダー固定で中をスクロールする。無いときは「不備はありません。」                     | なし           |
 
 ## フック
 
@@ -72,14 +75,14 @@
 | [useDiaryRecordSearch](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryRecord/hooks/useDiaryRecordSearch.ts) | `DiaryRecordSearchRequest`             | `POST /api/diary/records/search`    |
 | [useDiaryAnalysis](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryAnalysis/hooks/useDiaryAnalysis.ts) | `DiaryAnalysisRequest`（`null` の間は呼ばない） | `POST /api/diary/analysis`  |
 
-[useDiaryCheck](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryCheck/hooks/useDiaryCheck.ts) はチェック結果の読み込みを担います。画面を開いたとき、年・年月・種類やページを変えたときは `runCheck(false, year, yearMonth, issueType, page)` を呼びます。
+[useDiaryCheck](https://github.com/KenichiroArai/mk003_marathon-diary-excel_web-next/blob/main/src/marathonDiaryExcel/diaryCheck/hooks/useDiaryCheck.ts) はチェック結果の読み込みを担います。画面を開いたとき、年・年月・種類・検索語やページを変えたときは `runCheck(false, year, yearMonth, issueType, keyword, page)` を呼びます。
 
 | 返す値                 | 内容                                                                      |
 | ---------------------- | ------------------------------------------------------------------------- |
 | `data`                 | 最後に取得した `DiaryCheckResponse`。失敗したら `null`                    |
 | `error`                | 失敗したときの文言。実行のたびに `null` に戻す                            |
 | `loading`              | 取得中か                                                                  |
-| `runCheck(refresh, year, yearMonth, issueType, page)` | `fetchDiaryCheck(refresh, year, yearMonth, issueType, page)` を呼んで上の 3 つを更新する（`useCallback`） |
+| `runCheck(refresh, year, yearMonth, issueType, keyword, page)` | `fetchDiaryCheck(refresh, year, yearMonth, issueType, keyword, page)` を呼んで上の 3 つを更新する（`useCallback`） |
 
 ## DiaryFormatWorkflow の状態
 
@@ -205,8 +208,9 @@ flowchart LR
 | `filterIssues`          | 不備の種類で絞り込む。キーが空ならすべて返す                                               |
 | `formatIssueLocation`   | 不備の場所を表示用の文言にする。ファイル全体ならパスだけ                                   |
 | `groupCheckErrors`      | エラーをメッセージごとにまとめ、件数とパスの一覧にする。パスが空ならファイル一覧に入れない |
-| `yearMonthOptions`      | 選んだ年の年月だけを返す。年が空なら空                                                     |
+| `yearMonthOptions`      | 選んだ年の年月だけを返す。年が空なら全期間の年月を返す                                     |
 | `yearChartPoints`、`yearMonthChartPoints`、`issueTypeChartPoints` | 年・年月・種類の件数を棒グラフの点（`key`、`label`、`count`）にする |
+| `countRatios`           | 件数の合計に対する構成比（0 から 1）を返す                                                 |
 
 ## shared と config
 

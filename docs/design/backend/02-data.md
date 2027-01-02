@@ -10,7 +10,7 @@
 | 環境       | `.env`、環境変数、system property                 | 読み取り       | `MARATHON_DIARY_ROOT_DIR`                                            |
 | 日記 Excel | `<ルート>/**/マラソン日記_*.xlsx`、`*.xlsm`       | 読み取り・上書き | 判別で読み、適用で日シートを揃えて上書き保存する。一覧・分析では年月範囲のファイルの日シートと「リスト」シートを読む（書き換えない）。日記チェックでは年月がある全ファイルの日シートと「リスト」シートを読む（書き換えない） |
 | バックアップ | `<ルートの親>/<ルート名>_backup_yyyyMMdd_HHmmss/` | 書き込み       | ルート配下の全フォルダ・全ファイルのコピー                           |
-| リクエスト | HTTP（JSON、クエリ）                              | 読み取り       | 揃える対象の相対パス、再走査の指定、年月範囲と検索条件、分析の列と種類、日記チェックの再読込・年・年月・種類・ページの指定 |
+| リクエスト | HTTP（JSON、クエリ）                              | 読み取り       | 揃える対象の相対パス、再走査の指定、年月範囲と検索条件、分析の列と種類、日記チェックの再読込・年・年月・種類・一覧の検索語・ページの指定 |
 | レスポンス | HTTP（JSON）                                      | 書き込み       | 判別結果、揃えの結果、バックアップ先、一覧の情報と検索結果、分析結果、日記チェックの結果 |
 
 データベースは使いません。判別結果は `DiaryTypeServiceImpl`、一覧・分析の読み込み結果は `DiaryRecordLoadLogicImpl`、日記チェックの読み込み結果は `DiaryCheckLoadLogicImpl` のメモリ上にだけキャッシュします（再起動で消えます。ファイルには書き出しません）。
@@ -74,7 +74,7 @@ flowchart LR
 | 層           | パッケージ                   | 型                                                                                                                                                                         |
 | ------------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | presentation | `presentation/dto/`          | `DiaryCheckResponse`、`DiaryCheckIssueTypeDto`、`DiaryCheckIssueDto`、`DiaryCheckYearCountDto`、`DiaryCheckYearMonthCountDto`、`DiaryCheckIssueTypeCountDto`（エラーは `DiaryTypeErrorDto` を共用） |
-| application  | `application/model/`         | `DiaryCheckFileModel`、`DiaryCheckLoadModel`、`DiaryCheckIssueModel`、`DiaryCheckResultModel`（日記の行は `DiaryRecordModel` を共用）                                        |
+| application  | `application/model/`         | `DiaryCheckFileModel`、`DiaryCheckLoadModel`、`DiaryCheckIssueModel`、`DiaryCheckFileSummaryModel`、`DiaryCheckResultModel`（日記の行は `DiaryRecordModel` を共用） |
 | application  | `application/types/`         | `DiaryCheckIssueTypes`                                                                                                                                                     |
 
 - `record` は使わず、`private final` のフィールドとゲッターを持つ通常のクラスにしています
@@ -406,8 +406,14 @@ classDiagram
     String reason
     boolean inProgress
   }
+  class DiaryCheckFileSummaryModel {
+    String relativePath
+    String yearMonth
+    int recordCount
+  }
   class DiaryCheckResultModel {
     int recordCount
+    List~DiaryCheckFileSummaryModel~ files
     List~DiaryCheckIssueModel~ issues
     List~DiaryTypeErrorModel~ errors
   }
@@ -429,6 +435,7 @@ classDiagram
   }
   DiaryCheckFileModel --> DiaryRecordModel
   DiaryCheckLoadModel --> DiaryCheckFileModel
+  DiaryCheckResultModel --> DiaryCheckFileSummaryModel
   DiaryCheckResultModel --> DiaryCheckIssueModel
   DiaryCheckResponse --> DiaryCheckIssueDto
 ```
@@ -485,4 +492,4 @@ flowchart RL
 | リクエストから検索条件                 | `DiaryRecordRequestLogic.toCondition`（列と順序のキーを列挙型へ。読めない値は未指定） |
 | 列挙型から文字列                       | 各列挙型の `getKey()`（`Category`、`Frequency`、`Pie` など） |
 | 読み込んだ日記の判定                   | `DiaryCheckLogicImpl.check`（データ行の認識、`24:00` の解釈、各列の判定） |
-| 判定結果から API の DTO                | `DiaryCheckServiceImpl.toResponse`（不備の種類は `DiaryCheckIssueTypes` の `NONE` 以外） |
+| 判定結果から API の DTO                | `DiaryCheckServiceImpl.toResponse`（`issueTypes` は今の年・年月にある種類。`NONE` は出さない） |

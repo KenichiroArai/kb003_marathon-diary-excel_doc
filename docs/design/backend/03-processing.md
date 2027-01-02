@@ -29,7 +29,7 @@ JSON の形式は [日記一覧・分析の仕様](../../diary-record-spec.md#ap
 
 | メソッド | パス                 | コントローラのメソッド | サービス                    | 内容                                                                      |
 | -------- | -------------------- | ---------------------- | --------------------------- | ------------------------------------------------------------------------- |
-| GET      | `/api/diary/check`   | `check(refresh, year, yearMonth, issueType, page, pageSize)` | `DiaryCheckService.check` | 年月がある全ファイルの不足と不整合。`refresh=true` で再読込。年・年月・種類の件数を返し、`year`・`yearMonth`・`issueType` で絞り込み、`page` と `pageSize` でページ単位 |
+| GET      | `/api/diary/check`   | `check(refresh, year, yearMonth, issueType, keyword, page, pageSize)` | `DiaryCheckService.check` | 年月がある全ファイルの不足と不整合。`refresh=true` で再読込。年・年月・種類の件数を返し、`year`・`yearMonth`・`issueType` で絞り込み、`keyword` で一覧を検索し、`page` と `pageSize` でページ単位 |
 
 JSON の形式は [日記チェックの仕様](../../diary-check-spec.md#api-の-json-形式) を参照してください。
 
@@ -262,8 +262,8 @@ sequenceDiagram
   participant check as DiaryCheckLogicImpl
   participant dao as DiaryRecordExcelDaoImpl
 
-  screen->>controller: GET /api/diary/check?refresh&year&yearMonth&issueType&page&pageSize
-  controller->>service: check(refresh, year, yearMonth, issueType, page, pageSize)
+  screen->>controller: GET /api/diary/check?refresh&year&yearMonth&issueType&keyword&page&pageSize
+  controller->>service: check(refresh, year, yearMonth, issueType, keyword, page, pageSize)
   alt ルートが未設定
     service-->>controller: errors に 1 件
   else
@@ -288,14 +288,16 @@ sequenceDiagram
       check->>check: データ行の認識、時系列、各列の判定
       check-->>service: DiaryCheckResultModel
     end
-    service->>service: 年・年月・種類で集計し、絞ってページ分だけ切り出す
+    service->>service: 年・年月・種類で集計し、絞り、keyword で検索してページ分だけ切り出す
     service-->>controller: DiaryCheckResponse
   end
   controller-->>screen: JSON
 ```
 
 - 読み込み、データ行、作業中、各列の判定、`24:00` の解釈は [日記チェックの仕様](../../diary-check-spec.md) を参照してください
-- 年と年月の件数は種類で絞る前の不備から作ります。年の件数は全体、年月の件数は年または年月が指定されているときはその年の月です。種類の件数は、今の年・年月の範囲の不備から作ります
+- 年と年月の件数は種類で絞る前の不備から作ります。年の件数は全体、年月の件数は年が「すべて」なら全期間、年または年月が指定されているときはその年の月です。`issueTypes` と種類の件数は、今の年・年月の範囲にある種類だけです。種類の指定と検索では変えません
+- `fileCount`、`recordCount`、`issueCount` は先頭の年・年月・種類に合わせます。種類を指定したときのファイル数とデータ行は、その種類の不備があるファイルと行です
+- `keyword` は先頭の絞り込みのあと、一覧の不備だけを探します。件数のカード、件数のグラフ、エラーは検索の前のままです
 - 年月のクエリが `yyyy-MM` でない、または月が 1 から 12 でないときは、年月の指定が無いものとして扱います。年または年月で絞ったときのエラーは、その範囲のファイルだけです
 - ログには件数、エラー数、経過時間だけを出し、行の値は出しません
 

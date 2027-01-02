@@ -91,11 +91,11 @@ classDiagram
 ```mermaid
 classDiagram
   class DiaryCheckController {
-    check(boolean refresh, Integer year, String yearMonth, String issueType, Integer page, Integer pageSize) DiaryCheckResponse
+    check(boolean refresh, Integer year, String yearMonth, String issueType, String keyword, Integer page, Integer pageSize) DiaryCheckResponse
   }
   class DiaryCheckService {
     <<interface>>
-    check(boolean refresh, Integer year, String yearMonth, String issueType, Integer page, Integer pageSize) DiaryCheckResponse
+    check(boolean refresh, Integer year, String yearMonth, String issueType, String keyword, Integer page, Integer pageSize) DiaryCheckResponse
   }
   DiaryCheckController --> DiaryCheckService
 ```
@@ -225,7 +225,7 @@ classDiagram
 classDiagram
   class DiaryCheckServiceImpl {
     -DiaryCheckResultModel cachedResult
-    check(boolean refresh, Integer year, String yearMonth, String issueType, Integer page, Integer pageSize) DiaryCheckResponse
+    check(boolean refresh, Integer year, String yearMonth, String issueType, String keyword, Integer page, Integer pageSize) DiaryCheckResponse
   }
   class DiaryCheckLoadLogic {
     <<interface>>
@@ -243,7 +243,7 @@ classDiagram
 
 | クラス                          | パッケージ                         | 役割                                                                                       |
 | ------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------ |
-| `DiaryCheckServiceImpl`         | `application.service.impl`         | ルートの確認、再読込時のキャッシュと判定結果の破棄、読み込みと判定、キャッシュ済み判定の再利用、年・年月・種類の集計と絞り込み、ページの切り出し、レスポンスへの変換、件数のログ |
+| `DiaryCheckServiceImpl`         | `application.service.impl`         | ルートの確認、再読込時のキャッシュと判定結果の破棄、読み込みと判定、キャッシュ済み判定の再利用、年・年月・種類の集計と絞り込み、一覧の検索、ページの切り出し、レスポンスへの変換、件数のログ |
 | `DiaryCheckLoadLogic`           | `application.logic`                | 全期間の読み込みとキャッシュ破棄（domain に求めるインタフェース）                          |
 | `DiaryCheckLogic`               | `application.logic`                | 読み込んだ日記の判定（同上）                                                               |
 | 業務モデル                      | `application.model`                | 読み込み結果、不備、判定結果（[02. データ設計](02-data.md)）                               |
